@@ -6,8 +6,11 @@ import unittest
 from datetime import datetime
 
 try:
+    from django.db import IntegrityError, transaction
     from django.test import TestCase
-    from ..models import Study, User, Case, Medication, CaseMedication, StoredResult, CaseSelection
+    from ..models import (
+        Assignment, Case, CaseMedication, CaseStep, Medication, Selection, Study, User,
+    )
     DJANGO_TESTING = True
 except ImportError:
     DJANGO_TESTING = False
@@ -43,11 +46,12 @@ class TestStudyModel(TestCase):
 
     def test_study_unique_constraint(self):
         """Test study ID uniqueness."""
-        with self.assertRaises(Exception):  # Should raise IntegrityError
-            Study.objects.create(
-                study_id="test_study",  # Same ID
-                data_layout={"layout": "duplicate"}
-            )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Study.objects.create(
+                    study_id="test_study",  # Same ID
+                    data_layout={"layout": "duplicate"}
+                )
 
 
 class TestUserModel(TestCase):
@@ -65,8 +69,6 @@ class TestUserModel(TestCase):
         self.user = User.objects.create(
             study=self.study,
             user_id="test_user",
-            cases_assigned=["case1", "case2"],
-            cases_completed=["case1"]
         )
 
     def tearDown(self):
@@ -80,22 +82,20 @@ class TestUserModel(TestCase):
     def test_user_creation(self):
         """Test user model creation."""
         self.assertEqual(self.user.user_id, "test_user")
-        self.assertEqual(self.user.cases_assigned, ["case1", "case2"])
-        self.assertEqual(self.user.cases_completed, ["case1"])
+        self.assertEqual(self.user.username, "test_study:test_user")
         self.assertEqual(str(self.user), "test_study:test_user")
 
     def test_user_unique_constraint(self):
         """Test user uniqueness within study."""
-        with self.assertRaises(Exception):  # Should raise IntegrityError
-            User.objects.create(
-                study=self.study,
-                user_id="test_user",  # Same user ID in same study
-                cases_assigned=[],
-                cases_completed=[]
-            )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                User.objects.create(
+                    study=self.study,
+                    user_id="test_user",  # Same user ID in same study
+                )
 
     def test_user_different_studies(self):
-        """Test different user IDs can exist in different studies."""
+        """The same participant id can exist in two studies."""
         study2 = Study.objects.create(
             study_id="study2",
             data_layout={},
@@ -104,13 +104,13 @@ class TestUserModel(TestCase):
 
         user2 = User.objects.create(
             study=study2,
-            user_id="test_user2",  # Different user ID
-            cases_assigned=[],
-            cases_completed=[]
+            user_id="test_user",  # Same participant id, other study
         )
 
-        self.assertEqual(user2.user_id, "test_user2")
+        self.assertEqual(user2.user_id, "test_user")
+        self.assertEqual(user2.username, "study2:test_user")
         self.assertEqual(user2.study, study2)
+        self.assertNotEqual(user2.username, self.user.username)
 
         # Cleanup
         study2.delete()
@@ -150,15 +150,16 @@ class TestCaseModel(TestCase):
 
     def test_case_unique_constraint(self):
         """Test case uniqueness within study."""
-        with self.assertRaises(Exception):  # Should raise IntegrityError
-            Case.objects.create(
-                study=self.study,
-                case_id="test_case",  # Same case ID in same study
-                demographics={},
-                observations={},
-                note_panel_data={},
-                case_details={}
-            )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Case.objects.create(
+                    study=self.study,
+                    case_id="test_case",  # Same case ID in same study
+                    demographics={},
+                    observations={},
+                    note_panel_data={},
+                    case_details={}
+                )
 
 
 class TestMedicationModel(TestCase):

@@ -13,6 +13,14 @@ var next_step_url; // url runs to advance interface
 var study_id;
 var user_id;
 var case_id;
+var opening_zoom_ms = 216000000; // 2.5 days, replaced by the step when the page loads
+var hour_band_ms = 86400000; // 24 hours, replaced by the step when the page loads
+
+function apply_step_durations(details, time_step) {
+    var step = (details && details[time_step]) || {};
+    opening_zoom_ms = (typeof step.opening_zoom_ms === 'number') ? step.opening_zoom_ms : 216000000;
+    hour_band_ms = (typeof step.hour_band_ms === 'number') ? step.hour_band_ms : 86400000;
+}
 
 // Page loading activites //
 $(document).ready(function () { 
@@ -102,7 +110,7 @@ function link_advance(){
         $.ajax({
             url : post_url,
             type: 'POST',
-            data: {csrfmiddlewaretoken: csrftoken, selected_ids: JSON.stringify(selected_ids)},
+            data: {csrfmiddlewaretoken: csrftoken, selected_ids: JSON.stringify(selected_ids), time_step: step},
             dataType: 'json',
             error: function() {
                 console.log("Error");
@@ -272,7 +280,7 @@ function remove_vertical_point(display_recent_24){
         chartsContainers[i].xAxis[0].removePlotLine('plot-line-1');
         if (display_recent_24){
             chartsContainers[i].xAxis[0].addPlotBand({
-                from: displayed_max_t-86400000,
+                from: displayed_max_t-hour_band_ms,
                 to: displayed_max_t,
                 color: '#fce1c9',
                 id: 'plot-line-1'
@@ -407,7 +415,7 @@ function get_lab_chart(chart_container_id, observation_details, variable_details
                 max: selectedMax,
                 lineWidth: 0,
                 plotBands: [{
-                    from: displayed_max_t-86400000,
+                    from: displayed_max_t-hour_band_ms,
                     to: displayed_max_t,
                     color: '#fce1c9',
                     id: 'plot-line-1'
@@ -511,7 +519,7 @@ function get_med_chart(chart_container_id, medication_details, med_details) {
                 max: selectedMax,
                 lineWidth: 0,
                 plotBands: [{
-                    from: displayed_max_t-86400000,
+                    from: displayed_max_t-hour_band_ms,
                     to: displayed_max_t,
                     color: '#fce1c9',
                     id: 'plot-line-1'
@@ -579,7 +587,7 @@ function get_io_chart(chart_container_id, observation_details, variable_details)
                 max: selectedMax,
                 lineWidth: 0,
                 plotBands: [{
-                    from: displayed_max_t-86400000,
+                    from: displayed_max_t-hour_band_ms,
                     to: displayed_max_t,
                     color: '#fce1c9',
                     id: 'plot-line-1'
@@ -617,7 +625,7 @@ function getchartT(id) {
                 spacingRight:6,
                 events: {load: function () {
                     var range = this.xAxis[0].getExtremes();
-                    this.xAxis[0].setExtremes(Math.max(range.min, range.max-216000000), range.max);}} // On load update selected range // 2.5 days
+                    this.xAxis[0].setExtremes(Math.max(range.min, range.max-opening_zoom_ms), range.max);}} // On load update selected range // step opening zoom
             },
             scrollbar: {enabled: false},
             navigator: {enabled: false, height: 1, top:4},
@@ -647,6 +655,7 @@ function getchartT(id) {
 
 // Creates the time selector chart //
 function getchartTS(id,case_details,time_step=0) {
+    apply_step_durations(case_details, time_step);
     $(id).highcharts('StockChart', {
             chart: {
                 height:35,
@@ -656,8 +665,8 @@ function getchartTS(id,case_details,time_step=0) {
                 spacingRight:5,
                 events: {load: function () {
                     var range = this.xAxis[0].getExtremes();
-                    this.xAxis[0].setExtremes(Math.max(range.min, range.max-216000000), range.max);
-                }} // On load update selected range // 2.5 days
+                    this.xAxis[0].setExtremes(Math.max(range.min, range.max-opening_zoom_ms), range.max);
+                }} // On load update selected range // step opening zoom
                 },
             scrollbar: {enabled: false},
             navigator: {enabled: true, height: 35, top:0},

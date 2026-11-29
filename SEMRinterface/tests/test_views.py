@@ -16,6 +16,8 @@ from django.conf import settings
 from django.test import Client, TestCase
 
 import SEMRinterface.views as views
+from SEMRinterface.models import Assignment, Selection
+from SEMRinterface.services import import_study
 
 FAMILIAR_COPY = (
     "Please use the available information to become familiar with this patient."
@@ -32,6 +34,7 @@ class DemoStudyFlowTests(TestCase):
         shutil.copytree(src, self.tmp / "demo_study")
         self._orig = views.dir_resources
         views.dir_resources = str(self.tmp)
+        import_study("demo_study", root=str(self.tmp))
         self.client = Client(enforce_csrf_checks=True)
         self._runtime_file = self.tmp / "semr_runtime.json"
         self._runtime_patcher = patch(
@@ -188,6 +191,13 @@ class DemoStudyFlowTests(TestCase):
             self.assertIn('type="application/json"', html)
             self.assertIn('id="case-observations"', html)
             self.assertIn("init_case_viewer", html)
+            self.assertIn('id="case-details"', html)
+            self.assertIn('id="time-step"', html)
+            self.assertIn("emr_3_highcharts_compat.js", html)
+            self.assertIn("opening_zoom_ms", html)
+            self.assertIn("216000000", html)
+            self.assertIn("hour_band_ms", html)
+            self.assertIn("86400000", html)
             self.assertIn("/static/js/jquery-3.6.4.min.js", html)
             self.assertIn("/static/js/highstock-8.2.2.js", html)
             self.assertIn("/static/js/bootstrap.min.js", html)
@@ -263,38 +273,60 @@ class DemoStudyFlowTests(TestCase):
 
         results_path = self.tmp / "demo_study" / "stored_results.txt"
         before_lines = results_path.read_text().splitlines()
+        before_rows = Selection.objects.filter(case_id="10000101").count()
 
         response = self.client.post(
             "/SEMRinterface/selected_items/demo_study/testUser1/10000101/",
-            data={"selected_ids": json.dumps(["rowBUN"])},
+            data={"selected_ids": json.dumps(["rowBUN"]), "time_step": "1"},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
             HTTP_X_CSRFTOKEN=csrftoken,
         )
         self.assertEqual(response.status_code, 200)
 
         after_lines = results_path.read_text().splitlines()
-        self.assertEqual(len(after_lines), len(before_lines) + 1)
-        record = json.loads(after_lines[-1])
-        self.assertEqual(record["user_id"], "testUser1")
-        self.assertEqual(record["case_id"], "10000101")
-        self.assertEqual(record["selected_ids"], ["rowBUN"])
+        self.assertEqual(after_lines, before_lines)
+        self.assertEqual(Selection.objects.filter(case_id="10000101").count(), before_rows + 1)
+        record = Selection.objects.filter(case_id="10000101").order_by("-id").first()
+        self.assertEqual(record.user_id, "testUser1")
+        self.assertEqual(record.case_id, "10000101")
+        self.assertEqual(record.time_step, 1)
+        self.assertEqual(record.selected_ids, ["rowBUN"])
         self._assert_committed_study_untouched()
 
     def test_mark_complete_and_reset_update_temp_user_details(self):
         users_path = self.tmp / "demo_study" / "user_details.json"
+        before_users = users_path.read_text()
 
         response = self.client.get(
             "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/"
         )
         self.assertEqual(response.status_code, 200)
-        users = json.loads(users_path.read_text())
-        self.assertIn("10000101", users["testUser1"]["cases_completed"])
+        assignment = Assignment.objects.get(
+            user__user_id="testUser1", case__case_id="10000101"
+        )
+        self.assertTrue(assignment.completed)
+        self.client.get(
+            "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/"
+        )
+        self.assertEqual(
+            Assignment.objects.filter(
+                user__user_id="testUser1", case__case_id="10000101", completed=True
+            ).count(),
+            1,
+        )
 
         response = self.client.get(
             "/SEMRinterface/casereset/",
             {"study_id": "demo_study", "user_id": "testUser1", "case_id": "10000101"},
         )
         self.assertEqual(response.status_code, 200)
-        users = json.loads(users_path.read_text())
-        self.assertNotIn("10000101", users["testUser1"]["cases_completed"])
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.completed)
+        self.client.get(
+            "/SEMRinterface/casereset/",
+            {"study_id": "demo_study", "user_id": "testUser1", "case_id": "10000101"},
+        )
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.completed)
+        self.assertEqual(users_path.read_text(), before_users)
         self._assert_committed_study_untouched()

@@ -1,221 +1,210 @@
 """
 SEMRinterface/views.py
-package github.com/ajk77/SimpleEMRSystem
 
-Research-stable views restored from a2c35bf (file-backed study/user/case flow).
+Participant and chart views. Steps, assignments, completions, and selections
+come from SQLite. Chart JSON is read from disk under BASE_DIR/resources.
 """
-from django.conf import settings
-from django.http import HttpResponse, Http404
-from django.template import loader
-from django.shortcuts import redirect
-from django.views.decorators.csrf import ensure_csrf_cookie
-import os.path
 import json
+import os.path
 
-# Study files live under the project, not whatever directory started the process.
+from django.conf import settings
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect
+from django.template import loader
+from django.views.decorators.csrf import ensure_csrf_cookie
+
+from SEMRinterface.lab_settings import get_eye_tracking_mode, save_lab_settings
+from SEMRinterface.models import Study, User
+from SEMRinterface.services import (
+    INSTRUCTIONS,
+    assignments_for,
+    get_assignment,
+    get_participant,
+    list_study_ids,
+    mark_case_complete,
+    read_chart_bundle,
+    reset_case,
+    save_selection,
+    step_windows,
+)
+
+# Patched by tests. Resolved from the project directory, not the process cwd.
 dir_resources = os.path.join(settings.BASE_DIR, "resources")
 
 
-def _load_user_details(study_id):
-    dir_study_user_details = os.path.join(dir_resources, study_id, 'user_details.json')
+def _study_or_404(study_id):
     try:
-        with open(dir_study_user_details) as f:
-            return json.load(f)
-    except FileNotFoundError:
+        return Study.objects.get(study_id=study_id)
+    except Study.DoesNotExist:
         raise Http404("Study not found")
+
+
+def _participant_or_404(study_id, user_id):
+    try:
+        return get_participant(study_id, user_id)
+    except User.DoesNotExist:
+        raise Http404("User not found")
+
+
+def _case_lists(user):
+    rows = list(assignments_for(user))
+    assigned = [row.case.case_id for row in rows]
+    completed = [row.case.case_id for row in rows if row.completed]
+    return assigned, completed
 
 
 @ensure_csrf_cookie
 def select_study(request):
-    print(request.path_info)
-    from SEMRinterface.utils import get_list_study_id
-    from SEMRinterface.lab_settings import get_eye_tracking_mode, save_lab_settings
-
     if request.method == 'POST':
         save_lab_settings(request, {
             'SEMR_EYE_TRACKING_MODE': request.POST.get('eye_tracking_mode') == '1',
         })
         return redirect('select_study')
 
-    list_study_id = get_list_study_id(dir_resources)
-
     template = loader.get_template('SEMRinterface/study_selection_screen.html')
     context_dict = {
-        'list_study_id': list_study_id,
+        'list_study_id': list_study_ids(dir_resources),
         'eye_tracking_mode': get_eye_tracking_mode(request),
-        'test': 'test'
     }
     return HttpResponse(template.render(context_dict, request))
 
 
 def select_user(request, study_id):
-    print(request.path_info)
-
-    dict_user_2_details = _load_user_details(study_id)
-
+    study = _study_or_404(study_id)
+    participants = User.objects.filter(study=study).exclude(user_id='').order_by('user_id')
+    details = {}
+    for participant in participants:
+        assigned, completed = _case_lists(participant)
+        details[participant.user_id] = {
+            'last_accessed': participant.last_accessed,
+            'cases_assigned': assigned,
+            'cases_completed': completed,
+        }
     template = loader.get_template('SEMRinterface/user_selection_screen.html')
     context_dict = {
-        'dict_user_2_details': dict_user_2_details,
+        'dict_user_2_details': details,
         'study_id': study_id,
-        'test': 'test'
     }
     return HttpResponse(template.render(context_dict, request))
 
 
 def select_case(request, study_id, user_id):
-    print(request.path_info)
+    participant = _participant_or_404(study_id, user_id)
+    if request.method == 'POST':
+        save_lab_settings(request, {
+            'SEMR_EYE_TRACKING_MODE': request.POST.get('eye_tracking_mode') == '1',
+        })
+        return redirect('select_case', study_id=study_id, user_id=user_id)
 
-    dict_user_2_details = _load_user_details(study_id)
-
-    try:
-        list_cases_assigned = dict_user_2_details[user_id]['cases_assigned']
-        list_cases_completed = dict_user_2_details[user_id]['cases_completed']
-    except KeyError:
-        raise Http404("User not found")
-
+    assigned, completed = _case_lists(participant)
     template = loader.get_template('SEMRinterface/case_selection_screen.html')
     context_dict = {
-        'list_cases_assigned': list_cases_assigned,
-        'list_cases_completed': list_cases_completed,
+        'list_cases_assigned': assigned,
+        'list_cases_completed': completed,
         'user_id': user_id,
         'study_id': study_id,
-        'test': 'test'
+        'eye_tracking_mode': get_eye_tracking_mode(request),
     }
     return HttpResponse(template.render(context_dict, request))
 
 
 def case_reset(request):
-    print(request.path_info)
-
     message = " in case_reset "
     if request.method == 'GET':
-
-        # load GET vars #
         study_id = request.GET['study_id']
         user_id = request.GET['user_id']
         case_id = request.GET['case_id']
-
-        # load user details #
-        dict_user_2_details = _load_user_details(study_id)
-
-        # remove case from completed list #
-        dict_user_2_details[user_id]['cases_completed'].remove(case_id)
-
-        # save user details #
-        dir_study_user_details = os.path.join(dir_resources, study_id, 'user_details.json')
-        with open(dir_study_user_details, 'w') as f:
-            json.dump(dict_user_2_details, f)
-
+        participant = _participant_or_404(study_id, user_id)
+        reset_case(participant, case_id)
         message = "case_reset = SUCCESS"
-
     else:
         message = "not a GET. No action performed."
-
     return HttpResponse(message)
 
 
 def mark_complete(request):
-    print(request.path_info)
-
     message = " in mark_complete "
     if request.method == 'GET':
-
-        # load GET vars #
         study_id = request.GET['study_id']
         user_id = request.GET['user_id']
         case_id = request.GET['case_id']
-
-        # load user details #
-        dict_user_2_details = _load_user_details(study_id)
-
-        dict_user_2_details[user_id]['cases_completed'].append(case_id)
-
-        # save user details #
-        dir_study_user_details = os.path.join(dir_resources, study_id, 'user_details.json')
-        with open(dir_study_user_details, 'w') as f:
-            json.dump(dict_user_2_details, f)
-
-        message = "mark_complete = SUCCESS"
-
+        participant = _participant_or_404(study_id, user_id)
+        if mark_case_complete(participant, case_id):
+            message = "mark_complete = SUCCESS"
+        else:
+            message = "mark_complete = SUCCESS"
     else:
         message = "not a GET. No action performed."
-
     return HttpResponse(message)
 
 
 def mark_complete_url(request, study_id, user_id, case_id):
-    print(request.path_info)
-
-    dict_user_2_details = _load_user_details(study_id)
-
-    dict_user_2_details[user_id]['cases_completed'].append(case_id)
-
-    # save user details #
-    dir_study_user_details = os.path.join(dir_resources, study_id, 'user_details.json')
-    with open(dir_study_user_details, 'w') as f:
-        json.dump(dict_user_2_details, f)
-
+    participant = _participant_or_404(study_id, user_id)
+    mark_case_complete(participant, case_id)
     return select_case(request, study_id, user_id)
 
 
 def save_selected_items(request, study_id, user_id, case_id):
-    if request.META.get('HTTP_X_REQUESTED_WITH') == 'XMLHttpRequest':  # is ajax
-        message = "Yes, AJAX!"
-        if request.method == 'POST':
-            selected_ids = json.loads(request.POST.get("selected_ids"))
-            dir_study_stored_results = os.path.join(dir_resources, study_id, 'stored_results.txt')
-            with open(dir_study_stored_results, 'a+') as f:
-                f.write(json.dumps({"user_id": user_id, "case_id": case_id, "selected_ids": selected_ids}) + '\n')
-    else:
-        message = "Not Ajax"
+    if request.META.get('HTTP_X_REQUESTED_WITH') != 'XMLHttpRequest':
+        return HttpResponse("Not Ajax")
+    if request.method != 'POST':
+        return HttpResponse("not a POST. No action performed.")
 
-    return HttpResponse(message)
+    participant = _participant_or_404(study_id, user_id)
+    windows = step_windows(study_id, case_id)
+    if windows is None:
+        raise Http404("Case not found")
+    try:
+        time_step = int(request.POST.get('time_step', '1'))
+    except (TypeError, ValueError):
+        return HttpResponse("time_step is not an integer", status=400)
+    if time_step < 0 or time_step >= len(windows):
+        raise Http404("Step not found")
+    if windows[time_step]['instruction_set'] != 'select':
+        return HttpResponse("familiar step does not store selections")
+
+    try:
+        selected_ids = json.loads(request.POST.get('selected_ids') or 'null')
+    except json.JSONDecodeError:
+        return HttpResponse("selected_ids is not JSON", status=400)
+    if not isinstance(selected_ids, list):
+        return HttpResponse("selected_ids must be a list", status=400)
+
+    if get_assignment(participant, case_id) is None:
+        raise Http404("Case not found")
+    save_selection(participant.study, user_id, case_id, time_step, selected_ids)
+    return HttpResponse("Yes, AJAX!")
 
 
 @ensure_csrf_cookie
 def case_viewer(request, study_id, user_id, case_id, time_step=0):
-    print(request.path_info)
-    from SEMRinterface.lab_settings import get_eye_tracking_mode
     time_step = int(time_step)
+    _participant_or_404(study_id, user_id)
+    windows = step_windows(study_id, case_id)
+    if not windows or time_step < 0 or time_step >= len(windows):
+        raise Http404("Step not found")
+    try:
+        bundle = read_chart_bundle(study_id, case_id, root=dir_resources)
+    except (OSError, json.JSONDecodeError):
+        raise Http404("Case not found")
 
-    ## load global files ##
-    load_dir = os.path.join(dir_resources, study_id)
-    dict_case_2_details = json.load(open(os.path.join(load_dir, 'case_details.json'), 'r'))
-    dict_data_layout = json.load(open(os.path.join(load_dir, 'data_layout.json'), 'r'))
-    dict_med_2_details = json.load(open(os.path.join(load_dir, 'med_details.json'), 'r'))
-    dict_user_2_details = json.load(open(os.path.join(load_dir, 'user_details.json'), 'r'))
-    dict_variable_2_details = json.load(open(os.path.join(load_dir, 'variable_details.json'), 'r'))
-
-    ## load case specific files ##
-    load_dir = os.path.join(dir_resources, study_id, 'cases_all', case_id)
-    dict_demographics = json.load(open(os.path.join(load_dir, 'demographics.json'), 'r'))
-    dict_medications = json.load(open(os.path.join(load_dir, 'medications.json'), 'r'))
-    dict_notes = json.load(open(os.path.join(load_dir, 'note_panel_data.json'), 'r'))
-    dict_observations = json.load(open(os.path.join(load_dir, 'observations.json'), 'r'))
-
-    ## define user instructions dict ##
-    instructions = {}
-    instructions["familiar"] = "Please use the available information to become familiar with this patient."
-    instructions["select"] = "Please select the information you used when preparing to present this case."
-
+    step = windows[time_step]
     template = loader.get_template('SEMRinterface/case_viewer.html')
     context_dict = {
         'case_id': case_id,
         'user_id': user_id,
         'study_id': study_id,
         'time_step': time_step,
-        'show_checkboxes': dict_case_2_details[case_id][time_step]["check_boxes"],
-        'instructions': instructions[dict_case_2_details[case_id][time_step]["instruction_set"]],
-        'dict_case_details': dict_case_2_details[case_id],
-        'dict_data_layout': dict_data_layout,
-        'dict_med_2_details': dict_med_2_details,
-        'dict_user_details': dict_user_2_details[user_id],
-        'dict_variable_2_details': dict_variable_2_details,
-        'dict_demographics': dict_demographics,
-        'dict_medications': dict_medications,
-        'dict_notes': dict_notes,
-        'dict_observations': dict_observations,
-        'test': 'test',
+        'show_checkboxes': step['check_boxes'],
+        'instructions': INSTRUCTIONS[step['instruction_set']],
+        'dict_case_details': windows,
+        'dict_data_layout': bundle['data_layout'],
+        'dict_med_2_details': bundle['med_details'],
+        'dict_variable_2_details': bundle['variable_details'],
+        'dict_demographics': bundle['demographics'],
+        'dict_medications': bundle['medications'],
+        'dict_notes': bundle['notes'],
+        'dict_observations': bundle['observations'],
         'list_1_2': [1, 2],
         'list_3_4_5_6': [3, 4, 5, 6],
         'eye_tracking_mode': get_eye_tracking_mode(request),
