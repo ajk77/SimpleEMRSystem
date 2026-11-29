@@ -6,6 +6,9 @@ services:
     environment:
       DJANGO_DEBUG: "1"
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,::1"
+      SEMR_ADMIN_USERNAME: ${SEMR_ADMIN_USERNAME:-}
+      SEMR_ADMIN_PASSWORD: ${SEMR_ADMIN_PASSWORD:-}
+      SEMR_PARTICIPANT_PASSWORD: ${SEMR_PARTICIPANT_PASSWORD:-}
     volumes:
       # Host study files and the SQLite database survive an image rebuild.
       # Create the database file before the first up: touch db.sqlite3

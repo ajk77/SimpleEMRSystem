@@ -126,8 +126,10 @@ function link_advance(){
 	if (case_details.length-1 > step) {
 		link_press(next_step_url);
 	} else {
-
-		link_press(case_complete_url);
+		var complete_form = document.getElementById('complete_case_form');
+		if (complete_form) {
+			complete_form.submit();
+		}
 	}
 }
 

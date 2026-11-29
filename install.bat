@@ -78,14 +78,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM Create superuser (optional)
 echo.
-echo Would you like to create an admin user? (y/n)
-set /p create_admin=
-if /i "%create_admin%"=="y" (
-    echo Creating admin user...
-    python manage.py createsuperuser
-)
+echo Bootstrapping admin account when SEMR_ADMIN_USERNAME and SEMR_ADMIN_PASSWORD are set...
+python manage.py bootstrap_admin
 
 REM Create resources directory if it doesn't exist
 if not exist "resources" (
@@ -103,5 +98,4 @@ echo Starting Simple EMR System...
 echo Open your browser to: http://127.0.0.1:8000/SEMRinterface/
 echo Press Ctrl+C to stop the server
 echo.
-pause
 python manage.py runserver

@@ -2,56 +2,21 @@
 
 {% block title %}Case selection{% endblock %}
 
-{% block extra_head %}
-<script>
-function caseReset(caseId, url) {
-  var xhttp = new XMLHttpRequest();
-  xhttp.onreadystatechange = function() {
-    if (this.readyState == 4 && this.status == 200) {
-      document.getElementById('select' + caseId).disabled = false;
-      document.getElementById('reset' + caseId).style.display = 'none';
-      document.getElementById('complete' + caseId).style.display = '';
-      var status = document.getElementById('status' + caseId);
-      if (status) {
-        status.textContent = 'No';
-        status.className = 'badge badge-no';
-      }
-      var row = document.getElementById('caserow' + caseId);
-      if (row) {
-        row.classList.remove('is-complete');
-      }
-    }
-  };
-  xhttp.open("GET", url, false);
-  xhttp.send();
-}
-
-function markComplete(caseId, url) {
-  var xhttp = new XMLHttpRequest();
-  xhttp.onreadystatechange = function() {
-    if (this.readyState == 4 && this.status == 200) {
-      document.getElementById('select' + caseId).disabled = true;
-      document.getElementById('reset' + caseId).style.display = '';
-      document.getElementById('complete' + caseId).style.display = 'none';
-      var status = document.getElementById('status' + caseId);
-      if (status) {
-        status.textContent = 'Yes';
-        status.className = 'badge badge-yes';
-      }
-      var row = document.getElementById('caserow' + caseId);
-      if (row) {
-        row.classList.add('is-complete');
-      }
-    }
-  };
-  xhttp.open("GET", url, false);
-  xhttp.send();
-}
-</script>
-{% endblock %}
+{% block lede %}Assigned cases for this participant. The case viewer remains the timed lab instrument.{% endblock %}
 
 {% block content %}
 <h1>Case selection</h1>
+<form method="post" action="" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Lab settings</legend>
+        <label>
+            <input type="checkbox" name="eye_tracking_mode" id="eye_tracking_mode" value="1"{% if eye_tracking_mode %} checked{% endif %}>
+            Eye-tracking mode (locks the case viewer to 1920&times;1080)
+        </label>
+        <button type="submit" class="btn" name="save_settings" value="1">Save settings</button>
+    </fieldset>
+</form>
 <p>Select a case:</p>
 <div class="table-wrap">
     <table class="picker-table">
@@ -70,10 +35,13 @@ function markComplete(caseId, url) {
                     <button type="button" class="btn" id="select{{ case_id }}" disabled>{{ case_id }}</button></a></th>
                 <td><span id="status{{ case_id }}" class="badge badge-yes">Yes</span></td>
                 <td>
-                    <div class="case-actions">
-                        <button type="button" class="btn btn-ghost" id="reset{{ case_id }}" onclick="caseReset('{{ case_id }}', '{% url 'case_reset' %}?study_id={{ study_id }}&amp;user_id={{ user_id }}&amp;case_id={{ case_id }}')">Reset</button>
-                        <button type="button" class="btn btn-ghost" id="complete{{ case_id }}" onclick="markComplete('{{ case_id }}', '{% url 'mark_complete' %}?study_id={{ study_id }}&amp;user_id={{ user_id }}&amp;case_id={{ case_id }}')" style="display:none;">Mark Complete</button>
-                    </div>
+                    <form method="post" action="{% url 'case_reset' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="study_id" value="{{ study_id }}">
+                        <input type="hidden" name="user_id" value="{{ user_id }}">
+                        <input type="hidden" name="case_id" value="{{ case_id }}">
+                        <button type="submit" class="btn btn-ghost" id="reset{{ case_id }}">Reset</button>
+                    </form>
                 </td>
             </tr>
             {% else %}
@@ -82,10 +50,13 @@ function markComplete(caseId, url) {
                     <button type="button" class="btn" id="select{{ case_id }}">{{ case_id }}</button></a></th>
                 <td><span id="status{{ case_id }}" class="badge badge-no">No</span></td>
                 <td>
-                    <div class="case-actions">
-                        <button type="button" class="btn btn-ghost" id="complete{{ case_id }}" onclick="markComplete('{{ case_id }}', '{% url 'mark_complete' %}?study_id={{ study_id }}&amp;user_id={{ user_id }}&amp;case_id={{ case_id }}')">Mark Complete</button>
-                        <button type="button" class="btn btn-ghost" id="reset{{ case_id }}" onclick="caseReset('{{ case_id }}', '{% url 'case_reset' %}?study_id={{ study_id }}&amp;user_id={{ user_id }}&amp;case_id={{ case_id }}')" style="display:none;">Reset</button>
-                    </div>
+                    <form method="post" action="{% url 'mark_complete' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="study_id" value="{{ study_id }}">
+                        <input type="hidden" name="user_id" value="{{ user_id }}">
+                        <input type="hidden" name="case_id" value="{{ case_id }}">
+                        <button type="submit" class="btn btn-ghost" id="complete{{ case_id }}">Mark Complete</button>
+                    </form>
                 </td>
             </tr>
             {% endif %}
@@ -93,7 +64,8 @@ function markComplete(caseId, url) {
         </tbody>
     </table>
 </div>
-<p class="picker-back">
-    <a class="btn btn-ghost" href="{% url 'select_user' study_id %}">Return to User Selection</a>
-</p>
+<form method="post" action="{% url 'participant_logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-ghost">Log out</button>
+</form>
 {% endblock %}

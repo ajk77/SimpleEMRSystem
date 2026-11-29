@@ -265,6 +265,9 @@ function init_case_viewer() {
 			{{content}}
 				<hr>Then click
 				<input id='next_screen_button' type="button" value="continue" onclick="link_advance();"></input>
+				<form id="complete_case_form" method="post" action="{% url 'mark_complete_url' study_id user_id case_id %}">
+					{% csrf_token %}
+				</form>
 			</div>
 		</div>
 	</div>

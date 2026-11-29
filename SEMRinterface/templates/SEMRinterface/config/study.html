@@ -1,0 +1,11 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Study configuration{% endblock %}
+
+{% block lede %}Users, cases, and steps for this study.{% endblock %}
+
+{% block content %}
+<h1>{{ study.study_id }}</h1>
+<p>Users, cases, and steps for this study.</p>
+<p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_home' %}">All studies</a></p>
+{% endblock %}

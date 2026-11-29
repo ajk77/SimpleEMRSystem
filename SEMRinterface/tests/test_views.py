@@ -7,16 +7,18 @@ setUp patches SEMRinterface.views.dir_resources to that temp directory.
 
 import importlib.util
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core.management import call_command
 from django.test import Client, TestCase
 
 import SEMRinterface.views as views
-from SEMRinterface.models import Assignment, Selection
+from SEMRinterface.models import Assignment, Selection, User
 from SEMRinterface.services import import_study
 
 FAMILIAR_COPY = (
@@ -34,8 +36,14 @@ class DemoStudyFlowTests(TestCase):
         shutil.copytree(src, self.tmp / "demo_study")
         self._orig = views.dir_resources
         views.dir_resources = str(self.tmp)
-        import_study("demo_study", root=str(self.tmp))
+        import_study(
+            "demo_study",
+            root=str(self.tmp),
+            participant_password="participant-secret",
+        )
         self.client = Client(enforce_csrf_checks=True)
+        self.client.login(username="demo_study:testUser1", password="participant-secret")
+        self.case_list = "/SEMRinterface/demo_study/testUser1/"
         self._runtime_file = self.tmp / "semr_runtime.json"
         self._runtime_patcher = patch(
             "SEMRinterface.lab_settings.runtime_path",
@@ -67,8 +75,8 @@ class DemoStudyFlowTests(TestCase):
     def test_eye_tracking_mode_defaults_off(self):
         self.assertFalse(settings.SEMR_EYE_TRACKING_MODE)
 
-    def test_home_screen_shows_unchecked_eye_tracking_toggle(self):
-        response = self.client.get("/SEMRinterface/")
+    def test_case_list_shows_unchecked_eye_tracking_toggle(self):
+        response = self.client.get(self.case_list)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Lab settings")
         html = response.content.decode()
@@ -78,36 +86,36 @@ class DemoStudyFlowTests(TestCase):
             html,
         )
 
-    def test_home_screen_saves_eye_tracking_mode(self):
-        response = self.client.get("/SEMRinterface/")
+    def test_case_list_saves_eye_tracking_mode(self):
+        response = self.client.get(self.case_list)
         self.assertEqual(response.status_code, 200)
         csrftoken = self.client.cookies["csrftoken"].value
         response = self.client.post(
-            "/SEMRinterface/",
+            self.case_list,
             data={
                 "csrfmiddlewaretoken": csrftoken,
                 "eye_tracking_mode": "1",
                 "save_settings": "1",
             },
         )
-        self.assertRedirects(response, "/SEMRinterface/")
+        self.assertRedirects(response, self.case_list)
         self.assertTrue(self.client.session["SEMR_EYE_TRACKING_MODE"])
         saved = json.loads(self._runtime_file.read_text())
         self.assertTrue(saved["SEMR_EYE_TRACKING_MODE"])
 
-        follow = self.client.get("/SEMRinterface/")
+        follow = self.client.get(self.case_list)
         html = follow.content.decode()
         self.assertIn('id="eye_tracking_mode" value="1" checked', html)
 
         csrftoken = self.client.cookies["csrftoken"].value
         response = self.client.post(
-            "/SEMRinterface/",
+            self.case_list,
             data={
                 "csrfmiddlewaretoken": csrftoken,
                 "save_settings": "1",
             },
         )
-        self.assertRedirects(response, "/SEMRinterface/")
+        self.assertRedirects(response, self.case_list)
         self.assertFalse(self.client.session["SEMR_EYE_TRACKING_MODE"])
         saved = json.loads(self._runtime_file.read_text())
         self.assertFalse(saved["SEMR_EYE_TRACKING_MODE"])
@@ -118,23 +126,29 @@ class DemoStudyFlowTests(TestCase):
             response, "/SEMRinterface/", fetch_redirect_response=False
         )
 
-    def test_study_list_contains_demo_study_without_login(self):
+    def test_open_picker_is_gone(self):
+        self.client.logout()
         response = self.client.get("/SEMRinterface/")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "demo_study")
-        self.assertNotIn("login", response.get("Location") or "")
-        html = response.content.decode()
-        self.assertNotIn("127.0.0.1", html)
-        self.assertIn("/SEMRinterface/demo_study/", html)
+        self.assertRedirects(response, "/SEMRinterface/login/")
+        login_page = self.client.get("/SEMRinterface/login/")
+        self.assertEqual(login_page.status_code, 200)
+        html = login_page.content.decode()
+        self.assertNotIn("/SEMRinterface/demo_study/", html)
         self.assertNotIn("jquery-3.6.4", html)
-
-    def test_user_list_contains_testUser1(self):
-        response = self.client.get("/SEMRinterface/demo_study/")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "testUser1")
-        html = response.content.decode()
         self.assertNotIn("127.0.0.1", html)
-        self.assertIn("/SEMRinterface/demo_study/testUser1/", html)
+        self.assertIn("<title>Participant login</title>", html)
+        self.assertFalse(hasattr(settings, "SEMR_REQUIRE_LOGIN"))
+
+    def test_signed_in_participant_lands_on_assigned_cases(self):
+        response = self.client.get("/SEMRinterface/")
+        self.assertRedirects(response, self.case_list)
+        response = self.client.get("/SEMRinterface/demo_study/")
+        self.assertRedirects(response, self.case_list)
+        page = self.client.get(self.case_list)
+        html = page.content.decode()
+        self.assertIn("testUser1", html)
+        self.assertNotIn("/SEMRinterface/demo_study/testUser2/", html)
+        self.assertNotIn("jquery-3.6.4", html)
 
     def test_case_list_contains_assigned_10000101(self):
         response = self.client.get("/SEMRinterface/demo_study/testUser1/")
@@ -146,24 +160,24 @@ class DemoStudyFlowTests(TestCase):
         self.assertIn("/SEMRinterface/demo_study/testUser1/10000101/", html)
 
     def test_picker_screens_have_no_f11_nag(self):
-        pages = (
-            ("/SEMRinterface/", "Study selection"),
-            ("/SEMRinterface/demo_study/", "User selection"),
-            ("/SEMRinterface/demo_study/testUser1/", "Case selection"),
-        )
-        for path, title in pages:
-            with self.subTest(path=path):
-                response = self.client.get(path)
-                self.assertEqual(response.status_code, 200)
-                html = response.content.decode()
-                self.assertNotIn("F11", html)
-                self.assertNotIn('id="fs"', html)
-                self.assertNotIn("jquery-3.6.4", html)
-                self.assertIn(f"<title>{title}</title>", html)
+        self.client.logout()
+        login = self.client.get("/SEMRinterface/login/")
+        self.assertEqual(login.status_code, 200)
+        self.client.login(username="demo_study:testUser1", password="participant-secret")
+        cases = self.client.get(self.case_list)
+        self.assertEqual(cases.status_code, 200)
+        for response, title in (
+            (login, "Participant login"),
+            (cases, "Case selection"),
+        ):
+            html = response.content.decode()
+            self.assertNotIn("F11", html)
+            self.assertNotIn('id="fs"', html)
+            self.assertNotIn("jquery-3.6.4", html)
+            self.assertIn(f"<title>{title}</title>", html)
 
-    def test_unmounted_2024_2_routes_return_404(self):
+    def test_removed_routes_return_404(self):
         for path in (
-            "/SEMRinterface/login/",
             "/SEMRinterface/welcome/",
             "/SEMRinterface/select/",
             "/SEMRinterface/api/info/",
@@ -225,18 +239,18 @@ class DemoStudyFlowTests(TestCase):
         self.assertNotIn("endautoescape", template_src)
 
     def test_familiar_viewer_eye_tracking_on_body_class(self):
-        response = self.client.get("/SEMRinterface/")
+        response = self.client.get(self.case_list)
         self.assertEqual(response.status_code, 200)
         csrftoken = self.client.cookies["csrftoken"].value
         response = self.client.post(
-            "/SEMRinterface/",
+            self.case_list,
             data={
                 "csrfmiddlewaretoken": csrftoken,
                 "eye_tracking_mode": "1",
                 "save_settings": "1",
             },
         )
-        self.assertRedirects(response, "/SEMRinterface/")
+        self.assertRedirects(response, self.case_list)
         self.assertTrue(self.client.session["SEMR_EYE_TRACKING_MODE"])
 
         response = self.client.get("/SEMRinterface/demo_study/testUser1/10000101/")
@@ -293,20 +307,27 @@ class DemoStudyFlowTests(TestCase):
         self.assertEqual(record.selected_ids, ["rowBUN"])
         self._assert_committed_study_untouched()
 
-    def test_mark_complete_and_reset_update_temp_user_details(self):
+    def _csrf(self):
+        self.client.get(self.case_list)
+        return self.client.cookies["csrftoken"].value
+
+    def test_mark_complete_and_reset_update_assignment_flag(self):
         users_path = self.tmp / "demo_study" / "user_details.json"
         before_users = users_path.read_text()
+        token = self._csrf()
 
-        response = self.client.get(
-            "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/"
+        response = self.client.post(
+            "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/",
+            data={"csrfmiddlewaretoken": token},
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, self.case_list)
         assignment = Assignment.objects.get(
             user__user_id="testUser1", case__case_id="10000101"
         )
         self.assertTrue(assignment.completed)
-        self.client.get(
-            "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/"
+        self.client.post(
+            "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/",
+            data={"csrfmiddlewaretoken": token},
         )
         self.assertEqual(
             Assignment.objects.filter(
@@ -314,19 +335,130 @@ class DemoStudyFlowTests(TestCase):
             ).count(),
             1,
         )
-
-        response = self.client.get(
-            "/SEMRinterface/casereset/",
-            {"study_id": "demo_study", "user_id": "testUser1", "case_id": "10000101"},
+        self.client.logout()
+        self.client.login(username="demo_study:testUser1", password="participant-secret")
+        denied = self.client.get(
+            "/SEMRinterface/markcompleteurl/demo_study/testUser1/10000101/"
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(denied.status_code, 405)
+
+        token = self._csrf()
+        response = self.client.post(
+            "/SEMRinterface/casereset/",
+            {
+                "csrfmiddlewaretoken": token,
+                "study_id": "demo_study",
+                "user_id": "testUser1",
+                "case_id": "10000101",
+            },
+        )
+        self.assertRedirects(response, self.case_list)
         assignment.refresh_from_db()
         self.assertFalse(assignment.completed)
-        self.client.get(
+        self.client.post(
             "/SEMRinterface/casereset/",
-            {"study_id": "demo_study", "user_id": "testUser1", "case_id": "10000101"},
+            {
+                "csrfmiddlewaretoken": token,
+                "study_id": "demo_study",
+                "user_id": "testUser1",
+                "case_id": "10000101",
+            },
         )
         assignment.refresh_from_db()
         self.assertFalse(assignment.completed)
         self.assertEqual(users_path.read_text(), before_users)
         self._assert_committed_study_untouched()
+
+    def test_anonymous_chart_and_selection_do_not_run(self):
+        self.client.logout()
+        chart = self.client.get("/SEMRinterface/demo_study/testUser1/10000101/")
+        self.assertRedirects(
+            chart,
+            "/SEMRinterface/login/?next=/SEMRinterface/demo_study/testUser1/10000101/",
+        )
+        self.assertNotIn(FAMILIAR_COPY, chart.content.decode())
+
+        self.client.get("/SEMRinterface/login/")
+        token = self.client.cookies["csrftoken"].value
+        before = Selection.objects.count()
+        response = self.client.post(
+            "/SEMRinterface/selected_items/demo_study/testUser1/10000101/",
+            data={"selected_ids": json.dumps(["rowBUN"]), "time_step": "1", "csrfmiddlewaretoken": token},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/SEMRinterface/login/", response["Location"])
+        self.assertEqual(Selection.objects.count(), before)
+
+    def test_participant_opens_only_assigned_cases(self):
+        Assignment.objects.filter(
+            user__user_id="testUser1", case__case_id="10000103"
+        ).delete()
+        page = self.client.get(self.case_list)
+        html = page.content.decode()
+        self.assertIn("10000101", html)
+        self.assertNotIn("10000103", html)
+        missing = self.client.get("/SEMRinterface/demo_study/testUser1/10000103/")
+        self.assertEqual(missing.status_code, 404)
+        other = self.client.get("/SEMRinterface/demo_study/testUser2/")
+        self.assertEqual(other.status_code, 404)
+
+    def test_admin_reaches_configuration_and_participant_does_not(self):
+        blocked = self.client.get("/SEMRinterface/config/")
+        self.assertEqual(blocked.status_code, 403)
+        admin = User.objects.create_user(username="lab-admin", password="admin-secret")
+        admin.is_staff = True
+        admin.save()
+        self.client.logout()
+        self.client.login(username="lab-admin", password="admin-secret")
+        home = self.client.get("/SEMRinterface/config/")
+        self.assertEqual(home.status_code, 200)
+        self.assertContains(home, "Configuration")
+        self.assertContains(home, "demo_study")
+        study = self.client.get("/SEMRinterface/config/demo_study/")
+        self.assertContains(study, "Users, cases, and steps")
+        chart = self.client.get("/SEMRinterface/demo_study/testUser1/10000101/")
+        self.assertEqual(chart.status_code, 403)
+
+    def test_wrong_participant_password_does_not_sign_in(self):
+        self.client.logout()
+        self.client.get("/SEMRinterface/login/")
+        token = self.client.cookies["csrftoken"].value
+        response = self.client.post(
+            "/SEMRinterface/login/",
+            data={
+                "csrfmiddlewaretoken": token,
+                "study_id": "demo_study",
+                "user_id": "testUser1",
+                "password": "not-the-password",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Unknown study, user, or password.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_bootstrap_admin_uses_environment(self):
+        saved = {
+            key: os.environ.get(key)
+            for key in ("SEMR_ADMIN_USERNAME", "SEMR_ADMIN_PASSWORD")
+        }
+        os.environ["SEMR_ADMIN_USERNAME"] = "boot-admin"
+        os.environ["SEMR_ADMIN_PASSWORD"] = "boot-secret"
+        try:
+            call_command("bootstrap_admin")
+            user = User.objects.get(username="boot-admin")
+            self.assertTrue(user.is_staff)
+            self.assertIsNone(user.study)
+            self.assertTrue(user.check_password("boot-secret"))
+            user.set_password("changed")
+            user.save()
+            call_command("bootstrap_admin")
+            user.refresh_from_db()
+            self.assertTrue(user.check_password("changed"))
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value

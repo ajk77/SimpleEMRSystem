@@ -1,0 +1,40 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Participant login{% endblock %}
+
+{% block lede %}Sign in with the study, participant id, and password for this session.{% endblock %}
+
+{% block content %}
+<h1>Participant login</h1>
+{% if error %}
+<p class="login-error" role="alert">{{ error }}</p>
+{% endif %}
+{% if not studies %}
+<p>No studies have been imported. From the project root, run <code>python manage.py load_resources</code>.</p>
+{% else %}
+<form method="post" action="{% url 'participant_login' %}" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Participant</legend>
+        <label>
+            Study
+            <select name="study_id" id="study_id" required>
+                {% for study in studies %}
+                <option value="{{ study.study_id }}">{{ study.study_id }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            User id
+            <input type="text" name="user_id" id="user_id" autocomplete="username" required>
+        </label>
+        <label>
+            Password
+            <input type="password" name="password" id="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn">Sign in</button>
+    </fieldset>
+</form>
+{% endif %}
+<p class="picker-back"><a href="{% url 'admin_login' %}">Admin login</a></p>
+{% endblock %}

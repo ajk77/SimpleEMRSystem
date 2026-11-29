@@ -34,20 +34,25 @@ From the project root:
 2. `pip install -r requirements.txt`
 3. `python tools/fetch_frontend.py` so `jquery-3.6.4.min.js`, `highstock-8.2.2.js`, and `bootstrap.min.js` exist under `SEMRinterface/static/js/`. Highcharts 8.2.2 is commercial software; a license is still required for non-eval use. The fetch script may download those files. The chart page does not load them from a CDN.
 4. `python manage.py migrate`
-5. Optional: `python manage.py createsuperuser`. The chart does not require a login.
-6. `python manage.py runserver` and open `http://127.0.0.1:8000/SEMRinterface/`.
+5. `python manage.py load_resources` to import users, assignments, steps, and existing result lines. Set `SEMR_PARTICIPANT_PASSWORD` first if imported participants should have a password. Chart JSON stays in `resources/`.
+6. `python manage.py bootstrap_admin` after setting `SEMR_ADMIN_USERNAME` and `SEMR_ADMIN_PASSWORD`. If either is unset, the command prints a notice and does not create an account.
+7. `python manage.py runserver` and open `http://127.0.0.1:8000/SEMRinterface/`.
 
-`install.sh` and `install.bat` run that sequence. They start `runserver` in the foreground. Stop it with Ctrl+C.
+`install.sh` and `install.bat` run that sequence without stopping for a prompt. They start `runserver` in the foreground. Stop it with Ctrl+C.
 
-`resources/` is resolved from the project directory (`BASE_DIR`), so the study list is the same when the process is started from another working directory.
+`resources/` is resolved from the project directory (`BASE_DIR`), so studies are found when the process is started from another working directory.
 
-A person still clicks a study, then `testUser1`, then a case. Demo case `10000101` opens on the familiar window and the select window. There is no password on this path.
+A participant signs in with a study, a user id, and a password, and then sees only assigned cases. An admin signs in at `http://127.0.0.1:8000/SEMRinterface/config/login/` and opens the configuration pages. The open study/user picker is not served. Demo case `10000101` still opens on the familiar window and the select window after `testUser1` signs in.
+
+Passwords are Django hashes. They are not written into `user_details.json` or `stored_results.txt`.
 
 Settings read the process environment. `.env.example` lists the variables. Nothing in the app loads that file for you.
 
 - `DJANGO_DEBUG` defaults on for this local path.
 - `DJANGO_SECRET_KEY` is required when debug is off. The insecure literal in settings is only for debug.
 - `DJANGO_ALLOWED_HOSTS` defaults to `localhost`, `127.0.0.1`, and `::1`.
+- `SEMR_ADMIN_USERNAME` and `SEMR_ADMIN_PASSWORD` feed `bootstrap_admin`.
+- `SEMR_PARTICIPANT_PASSWORD` is applied to participant rows created by `load_resources`.
 
 SQLite stays at `db.sqlite3` in the project root. Postgres is not part of this install.
 
@@ -55,14 +60,14 @@ SQLite stays at `db.sqlite3` in the project root. Postgres is not part of this i
 
 ### Optional Docker
 
-The image is `python:3.12-slim`. The build installs `requirements.txt` and runs `tools/fetch_frontend.py`. The entrypoint runs `migrate`, then `runserver 0.0.0.0:8000`. Compose publishes port 8000, sets `DJANGO_ALLOWED_HOSTS`, and bind-mounts `resources/` and `db.sqlite3` so study files survive a rebuild. Debug stays on.
+The image is `python:3.12-slim`. The build installs `requirements.txt` and runs `tools/fetch_frontend.py`. The entrypoint runs `migrate`, `load_resources`, `bootstrap_admin`, then `runserver 0.0.0.0:8000`. Compose publishes port 8000, sets `DJANGO_ALLOWED_HOSTS`, passes the admin and participant password variables through when they are set in the environment, and bind-mounts `resources/` and `db.sqlite3` so study files and the database survive a rebuild. Debug stays on.
 
 ```bash
 touch db.sqlite3
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:8000/SEMRinterface/`. The container serves the same file-backed study, user, and case flow.
+Open `http://127.0.0.1:8000/SEMRinterface/`. The container serves the same participant login and chart. Chart series stay in the mounted `resources/` directory.
 
 ### Deployment
 
