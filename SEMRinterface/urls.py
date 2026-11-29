@@ -18,10 +18,63 @@ urlpatterns = [
     path('config/login/', config_views.admin_login, name='admin_login'),
     path('config/logout/', config_views.admin_logout, name='admin_logout'),
     path('config/', config_views.config_home, name='config_home'),
+    re_path(r'^config/(?P<study_id>\w+)/$', config_views.config_study, name='config_study'),
+    re_path(r'^config/(?P<study_id>\w+)/users/$', config_views.config_users, name='config_users'),
     re_path(
-        r'^config/(?P<study_id>\w+)/$',
-        config_views.config_study,
-        name='config_study',
+        r'^config/(?P<study_id>\w+)/users/(?P<user_id>\w+)/$',
+        config_views.config_user,
+        name='config_user',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/users/(?P<user_id>\w+)/password/$',
+        config_views.config_user_password,
+        name='config_user_password',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/users/(?P<user_id>\w+)/active/$',
+        config_views.config_user_active,
+        name='config_user_active',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/users/(?P<user_id>\w+)/assign/$',
+        config_views.config_user_assign,
+        name='config_user_assign',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/users/(?P<user_id>\w+)/unassign/$',
+        config_views.config_user_unassign,
+        name='config_user_unassign',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/users/(?P<user_id>\w+)/reset/$',
+        config_views.config_user_reset,
+        name='config_user_reset',
+    ),
+    re_path(r'^config/(?P<study_id>\w+)/cases/$', config_views.config_cases, name='config_cases'),
+    re_path(
+        r'^config/(?P<study_id>\w+)/cases/(?P<case_id>[a-zA-Z0-9_\-]+)/steps/$',
+        config_views.config_steps,
+        name='config_steps',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/cases/(?P<case_id>[a-zA-Z0-9_\-]+)/steps/add/$',
+        config_views.config_step_add,
+        name='config_step_add',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/cases/(?P<case_id>[a-zA-Z0-9_\-]+)/steps/(?P<time_step>\d+)/$',
+        config_views.config_step_edit,
+        name='config_step_edit',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/cases/(?P<case_id>[a-zA-Z0-9_\-]+)/steps/(?P<time_step>\d+)/delete/$',
+        config_views.config_step_delete,
+        name='config_step_delete',
+    ),
+    re_path(
+        r'^config/(?P<study_id>\w+)/results/$',
+        config_views.config_results,
+        name='config_results',
     ),
 
     re_path(r'^casereset/$', views.case_reset, name='case_reset'),
@@ -50,7 +103,7 @@ urlpatterns = [
         name='case_viewer',
     ),
     re_path(
-        r'^(?P<study_id>\w+)/(?P<user_id>\w+)/(?P<case_id>[a-zA-Z0-9_\-]+)/(?P<time_step>\d)/$',
+        r'^(?P<study_id>\w+)/(?P<user_id>\w+)/(?P<case_id>[a-zA-Z0-9_\-]+)/(?P<time_step>\d+)/$',
         views.case_viewer,
         name='case_viewer_step',
     ),

@@ -1,0 +1,33 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Cases{% endblock %}
+
+{% block lede %}Every case folder in {{ study.study_id }}. A case can be assigned once it has a step list.{% endblock %}
+
+{% block content %}
+<h1>Cases</h1>
+<p>Every case folder is listed. A case can be assigned once it has a step list.</p>
+<div class="table-wrap">
+    <table class="picker-table">
+        <thead>
+            <tr>
+                <th scope="col">Case</th>
+                <th scope="col">Steps</th>
+                <th scope="col">Assignable</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in cases %}
+            <tr>
+                <th scope="row"><a href="{% url 'config_steps' study.study_id row.case.case_id %}">{{ row.case.case_id }}</a></th>
+                <td>{{ row.step_count }}</td>
+                <td>{% if row.assignable %}Yes{% else %}Add steps first{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="3">No case folders.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_study' study.study_id %}">{{ study.study_id }}</a></p>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Steps{% endblock %}
+
+{% block lede %}Time range, familiar or select, opening zoom, and hour band.{% endblock %}
+
+{% block content %}
+<h1>Steps for {{ case.case_id }}</h1>
+<p>Study {{ study.study_id }}. Times are Unix milliseconds. The next time a participant opens the case, the charts use these values.</p>
+{% if error %}
+<p class="login-error" role="alert">{{ error }}</p>
+{% endif %}
+{% for step in steps %}
+<form method="post" action="{% url 'config_step_edit' study.study_id case.case_id step.time_step %}" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Step {{ step.time_step }}</legend>
+        <label>min_t <input type="text" name="min_t" value="{{ step.min_t }}" required></label>
+        <label>max_t <input type="text" name="max_t" value="{{ step.max_t }}" required></label>
+        <label>
+            Kind
+            <select name="kind">
+                <option value="familiar"{% if step.kind == 'familiar' %} selected{% endif %}>familiar</option>
+                <option value="select"{% if step.kind == 'select' %} selected{% endif %}>select</option>
+            </select>
+        </label>
+        <label>Opening zoom (ms) <input type="text" name="opening_zoom_ms" value="{{ step.opening_zoom_ms }}" required></label>
+        <label>Hour band (ms) <input type="text" name="hour_band_ms" value="{{ step.hour_band_ms }}" required></label>
+        <button type="submit" class="btn">Save step</button>
+    </fieldset>
+</form>
+<form method="post" action="{% url 'config_step_delete' study.study_id case.case_id step.time_step %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-ghost">Delete step {{ step.time_step }}</button>
+</form>
+{% empty %}
+<p>This case has no steps, so it cannot be assigned yet.</p>
+{% endfor %}
+
+<form method="post" action="{% url 'config_step_add' study.study_id case.case_id %}" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Add a step</legend>
+        <label>min_t <input type="text" name="min_t" required></label>
+        <label>max_t <input type="text" name="max_t" required></label>
+        <label>
+            Kind
+            <select name="kind">
+                <option value="familiar">familiar</option>
+                <option value="select">select</option>
+            </select>
+        </label>
+        <label>Opening zoom (ms) <input type="text" name="opening_zoom_ms" value="{{ default_zoom }}" required></label>
+        <label>Hour band (ms) <input type="text" name="hour_band_ms" value="{{ default_band }}" required></label>
+        <button type="submit" class="btn">Add step</button>
+    </fieldset>
+</form>
+<p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_cases' study.study_id %}">All cases</a></p>
+{% endblock %}

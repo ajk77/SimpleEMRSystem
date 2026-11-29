@@ -7,5 +7,10 @@
 {% block content %}
 <h1>{{ study.study_id }}</h1>
 <p>Users, cases, and steps for this study.</p>
+<ul class="study-list">
+    <li><a class="study-card" href="{% url 'config_users' study.study_id %}">Users</a></li>
+    <li><a class="study-card" href="{% url 'config_cases' study.study_id %}">Cases</a></li>
+    <li><a class="study-card" href="{% url 'config_results' study.study_id %}">Results</a></li>
+</ul>
 <p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_home' %}">All studies</a></p>
 {% endblock %}

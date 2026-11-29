@@ -1,0 +1,93 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}User {{ participant.user_id }}{% endblock %}
+
+{% block lede %}Assignments and password for this participant.{% endblock %}
+
+{% block content %}
+<h1>{{ participant.user_id }}</h1>
+<p>Study {{ study.study_id }}. {% if participant.is_active %}Active.{% else %}Retired. This person cannot sign in.{% endif %}</p>
+{% if error %}
+<p class="login-error" role="alert">{{ error }}</p>
+{% endif %}
+
+<form method="post" action="{% url 'config_user_password' study.study_id participant.user_id %}" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Password</legend>
+        <label>New password <input type="password" name="password" required></label>
+        <label>Confirm <input type="password" name="confirm" required></label>
+        <button type="submit" class="btn">Set password</button>
+    </fieldset>
+</form>
+
+<form method="post" action="{% url 'config_user_active' study.study_id participant.user_id %}">
+    {% csrf_token %}
+    {% if participant.is_active %}
+    <input type="hidden" name="active" value="0">
+    <button type="submit" class="btn btn-ghost">Retire</button>
+    {% else %}
+    <input type="hidden" name="active" value="1">
+    <button type="submit" class="btn">Restore</button>
+    {% endif %}
+</form>
+
+<h2>Assignments</h2>
+<div class="table-wrap">
+    <table class="picker-table">
+        <thead>
+            <tr>
+                <th scope="col">Case</th>
+                <th scope="col">Completed</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in assignments %}
+            <tr>
+                <th scope="row">{{ row.case.case_id }}</th>
+                <td>{% if row.completed %}Yes{% else %}No{% endif %}</td>
+                <td>
+                    {% if row.completed %}
+                    <form method="post" action="{% url 'config_user_reset' study.study_id participant.user_id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="case_id" value="{{ row.case.case_id }}">
+                        <button type="submit" class="btn btn-ghost">Reset</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'config_user_unassign' study.study_id participant.user_id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="case_id" value="{{ row.case.case_id }}">
+                        <button type="submit" class="btn btn-ghost">Remove</button>
+                    </form>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="3">No cases assigned.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if assignable %}
+<form method="post" action="{% url 'config_user_assign' study.study_id participant.user_id %}" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Assign a case</legend>
+        <label>
+            Case
+            <select name="case_id">
+                {% for case in assignable %}
+                <option value="{{ case.case_id }}">{{ case.case_id }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="btn">Assign</button>
+    </fieldset>
+</form>
+{% else %}
+<p>No further cases have a step list to assign.</p>
+{% endif %}
+
+<p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_users' study.study_id %}">All users</a></p>
+{% endblock %}

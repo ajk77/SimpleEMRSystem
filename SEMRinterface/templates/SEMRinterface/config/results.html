@@ -1,0 +1,35 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Results{% endblock %}
+
+{% block lede %}Selection rows for {{ study.study_id }}.{% endblock %}
+
+{% block content %}
+<h1>Results</h1>
+<p>One row per submission. The step index is the select step the participant was on.</p>
+<div class="table-wrap">
+    <table class="picker-table">
+        <thead>
+            <tr>
+                <th scope="col">User</th>
+                <th scope="col">Case</th>
+                <th scope="col">Step</th>
+                <th scope="col">Selected ids</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+            <tr>
+                <th scope="row">{{ row.user_id }}</th>
+                <td>{{ row.case_id }}</td>
+                <td>{{ row.time_step }}</td>
+                <td>{{ row.selected_ids }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="4">No submissions yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_study' study.study_id %}">{{ study.study_id }}</a></p>
+{% endblock %}

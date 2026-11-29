@@ -18,7 +18,7 @@ from django.core.management import call_command
 from django.test import Client, TestCase
 
 import SEMRinterface.views as views
-from SEMRinterface.models import Assignment, Selection, User
+from SEMRinterface.models import Assignment, Case, CaseStep, Selection, User
 from SEMRinterface.services import import_study
 
 FAMILIAR_COPY = (
@@ -462,3 +462,156 @@ class DemoStudyFlowTests(TestCase):
                     os.environ.pop(key, None)
                 else:
                     os.environ[key] = value
+
+    def _as_admin(self):
+        self.client.logout()
+        admin = User.objects.create_user(username="lab-admin", password="admin-secret")
+        admin.is_staff = True
+        admin.save()
+        self.client.login(username="lab-admin", password="admin-secret")
+        self.client.get("/SEMRinterface/config/")
+        return self.client.cookies["csrftoken"].value
+
+    def test_admin_configures_a_step_the_participant_opens(self):
+        token = self._as_admin()
+        case_details = (
+            Path(settings.BASE_DIR) / "resources" / "demo_study" / "case_details.json"
+        ).read_text()
+        response = self.client.post(
+            "/SEMRinterface/config/demo_study/cases/10000101/steps/add/",
+            data={
+                "csrfmiddlewaretoken": token,
+                "min_t": "1352687400000",
+                "max_t": "1353119400000",
+                "kind": "select",
+                "opening_zoom_ms": "100000000",
+                "hour_band_ms": "7200000",
+            },
+        )
+        self.assertRedirects(
+            response,
+            "/SEMRinterface/config/demo_study/cases/10000101/steps/",
+        )
+        step = CaseStep.objects.get(case__case_id="10000101", time_step=2)
+        self.assertEqual(step.kind, "select")
+        self.assertEqual(step.min_t, 1352687400000)
+        self.assertEqual(step.max_t, 1353119400000)
+        self.assertEqual(step.opening_zoom_ms, 100000000)
+        self.assertEqual(step.hour_band_ms, 7200000)
+        self.assertEqual(
+            (Path(settings.BASE_DIR) / "resources" / "demo_study" / "case_details.json").read_text(),
+            case_details,
+        )
+
+        self.client.logout()
+        self.client.login(username="demo_study:testUser1", password="participant-secret")
+        familiar = self.client.get("/SEMRinterface/demo_study/testUser1/10000101/0/")
+        self.assertContains(familiar, FAMILIAR_COPY)
+        page = self.client.get("/SEMRinterface/demo_study/testUser1/10000101/2/")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, SELECT_COPY)
+        html = page.content.decode()
+        self.assertIn("100000000", html)
+        self.assertIn("7200000", html)
+        self.assertIn("init_case_viewer", html)
+        self.assertIn('id="case-details"', html)
+        self.assertIn('id="time-step"', html)
+        self.assertIn("emr_3_highcharts_compat.js", html)
+        script = (Path(settings.BASE_DIR) / "SEMRinterface/static/js/emr_3.js").read_text()
+        self.assertIn("function updateExtremes()", script)
+        self.assertIn("function add_vertical_point(", script)
+        self.assertIn("chartsContainers", script)
+        self.assertIn("plot-line-1", script)
+        self.assertIn("#lab-time1", script)
+        compat = (
+            Path(settings.BASE_DIR) / "SEMRinterface/static/js/emr_3_highcharts_compat.js"
+        ).read_text()
+        self.assertIn("chartsContainers", compat)
+        self.assertIn("global.updateExtremes", compat)
+        self.assertIn("#lab-time1", compat)
+
+        token = self.client.cookies["csrftoken"].value
+        before = Selection.objects.count()
+        skipped = self.client.post(
+            "/SEMRinterface/selected_items/demo_study/testUser1/10000101/",
+            data={
+                "csrfmiddlewaretoken": token,
+                "selected_ids": json.dumps(["rowBUN"]),
+                "time_step": "0",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(skipped.status_code, 200)
+        self.assertContains(skipped, "familiar step does not store selections")
+        self.assertEqual(Selection.objects.count(), before)
+        stored = self.client.post(
+            "/SEMRinterface/selected_items/demo_study/testUser1/10000101/",
+            data={
+                "csrfmiddlewaretoken": token,
+                "selected_ids": json.dumps(["rowBUN"]),
+                "time_step": "2",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(stored.status_code, 200)
+        self.assertEqual(Selection.objects.order_by("-id").first().time_step, 2)
+
+        case = Case.objects.get(study__study_id="demo_study", case_id="10000101")
+        for index in range(3, 11):
+            CaseStep.objects.create(
+                case=case,
+                time_step=index,
+                min_t=1352687400000,
+                max_t=1352946600000,
+                kind="familiar",
+            )
+        tenth = self.client.get("/SEMRinterface/demo_study/testUser1/10000101/10/")
+        self.assertEqual(tenth.status_code, 200)
+        self.assertContains(tenth, FAMILIAR_COPY)
+
+    def test_case_without_steps_is_listed_and_not_assignable(self):
+        (self.tmp / "demo_study" / "cases_all" / "emptycase").mkdir()
+        import_study("demo_study", root=str(self.tmp), participant_password="participant-secret")
+        token = self._as_admin()
+        catalog = self.client.get("/SEMRinterface/config/demo_study/cases/")
+        self.assertContains(catalog, "emptycase")
+        self.assertContains(catalog, "Add steps first")
+        response = self.client.post(
+            "/SEMRinterface/config/demo_study/users/testUser1/assign/",
+            data={"csrfmiddlewaretoken": token, "case_id": "emptycase"},
+            follow=True,
+        )
+        self.assertContains(response, "Add a step list before assigning this case.")
+        self.assertFalse(Assignment.objects.filter(case__case_id="emptycase").exists())
+
+    def test_admin_creates_and_retires_a_participant(self):
+        token = self._as_admin()
+        created = self.client.post(
+            "/SEMRinterface/config/demo_study/users/",
+            data={
+                "csrfmiddlewaretoken": token,
+                "user_id": "newUser",
+                "password": "new-secret",
+            },
+        )
+        self.assertRedirects(created, "/SEMRinterface/config/demo_study/users/newUser/")
+        self.client.post(
+            "/SEMRinterface/config/demo_study/users/newUser/active/",
+            data={"csrfmiddlewaretoken": token, "active": "0"},
+        )
+        self.assertFalse(User.objects.get(user_id="newUser").is_active)
+        self.client.logout()
+        self.client.get("/SEMRinterface/login/")
+        token = self.client.cookies["csrftoken"].value
+        refused = self.client.post(
+            "/SEMRinterface/login/",
+            data={
+                "csrfmiddlewaretoken": token,
+                "study_id": "demo_study",
+                "user_id": "newUser",
+                "password": "new-secret",
+            },
+        )
+        self.assertContains(refused, "Unknown study, user, or password.")
