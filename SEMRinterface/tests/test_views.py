@@ -237,6 +237,7 @@ class DemoStudyFlowTests(TestCase):
         ).read_text()
         self.assertNotIn("{% autoescape", template_src)
         self.assertNotIn("endautoescape", template_src)
+        self.assertNotIn("{{ STATIC_URL }}", template_src)
 
     def test_familiar_viewer_eye_tracking_on_body_class(self):
         response = self.client.get(self.case_list)
@@ -615,3 +616,38 @@ class DemoStudyFlowTests(TestCase):
             },
         )
         self.assertContains(refused, "Unknown study, user, or password.")
+
+    def test_export_selections_as_json_lines(self):
+        self._as_admin()
+        blocked = Client(enforce_csrf_checks=True)
+        blocked.login(username="demo_study:testUser1", password="participant-secret")
+        self.assertEqual(
+            blocked.get("/SEMRinterface/config/demo_study/results/export/").status_code,
+            403,
+        )
+        response = self.client.get("/SEMRinterface/config/demo_study/results/export/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/plain", response["Content-Type"])
+        lines = response.content.decode().splitlines()
+        self.assertEqual(len(lines), 5)
+        for line in lines:
+            record = json.loads(line)
+            self.assertEqual(
+                set(record),
+                {"user_id", "case_id", "time_step", "selected_ids"},
+            )
+            self.assertEqual(record["time_step"], 1)
+        bun = next(
+            json.loads(line)
+            for line in lines
+            if "rowBUN" in json.loads(line)["selected_ids"]
+        )
+        self.assertEqual(bun["user_id"], "testUser1")
+        self.assertEqual(bun["case_id"], "10000101")
+        self.assertEqual(bun["selected_ids"], ["rowBUN", "rowK", "rowMG"])
+
+        import SEMRinterface.models as models
+        self.assertFalse(hasattr(models, "StoredResult"))
+        self.assertFalse(hasattr(models, "CaseSelection"))
+        from SEMRproject import __VERSION__
+        self.assertEqual(__VERSION__, "2024.2")

@@ -28,7 +28,7 @@ from SEMRinterface.models import (
     User,
     participant_username,
 )
-from SEMRinterface.services import reset_case
+from SEMRinterface.services import export_selections_jsonl, reset_case
 
 
 def _render(template_name, context, request):
@@ -350,3 +350,14 @@ def config_results(request, study_id):
         'study': study,
         'rows': rows,
     }, request)
+
+
+@admin_required
+def config_results_export(request, study_id):
+    study = _study_or_404(study_id)
+    body = export_selections_jsonl(study)
+    response = HttpResponse(body, content_type='text/plain; charset=utf-8')
+    response['Content-Disposition'] = (
+        f'attachment; filename="{study.study_id}-selections.jsonl"'
+    )
+    return response

@@ -72,6 +72,11 @@ urlpatterns = [
         name='config_step_delete',
     ),
     re_path(
+        r'^config/(?P<study_id>\w+)/results/export/$',
+        config_views.config_results_export,
+        name='config_results_export',
+    ),
+    re_path(
         r'^config/(?P<study_id>\w+)/results/$',
         config_views.config_results,
         name='config_results',

@@ -7,6 +7,7 @@
 {% block content %}
 <h1>Results</h1>
 <p>One row per submission. The step index is the select step the participant was on.</p>
+<p><a class="btn" href="{% url 'config_results_export' study.study_id %}">Export JSON lines</a></p>
 <div class="table-wrap">
     <table class="picker-table">
         <thead>

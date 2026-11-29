@@ -126,7 +126,8 @@ body {
   margin: 0.45rem 0 0.9rem;
 }
 
-.lab-settings input,
+.lab-settings input[type="text"],
+.lab-settings input[type="password"],
 .lab-settings select {
   flex: 1;
   min-width: 0;

@@ -46,7 +46,7 @@ A participant signs in with a study, a user id, and a password, and then sees on
 
 Passwords are Django hashes. They are not written into `user_details.json` or `stored_results.txt`.
 
-The admin pages are under `/SEMRinterface/config/`, in study, user, case, and step language. Django's `/admin/` site is not where those are edited. An admin can create and retire participants, set passwords, assign a case once it has a step list, and edit each step's time range, familiar or select kind, opening zoom, and hour band. The chart reads those values on the next page load. Opening zoom defaults to 2.5 days and the hour band defaults to 24 hours.
+The admin pages are under `/SEMRinterface/config/`, in study, user, case, and step language. Django's `/admin/` site is not where those are edited. An admin can create and retire participants, set passwords, assign a case once it has a step list, and edit each step's time range, familiar or select kind, opening zoom, and hour band. The chart reads those values on the next page load. Opening zoom defaults to 2.5 days and the hour band defaults to 24 hours. Results export as JSON lines with `user_id`, `case_id`, `time_step`, and `selected_ids`.
 
 Settings read the process environment. `.env.example` lists the variables. Nothing in the app loads that file for you.
 
