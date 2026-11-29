@@ -1,10 +1,13 @@
-  version: '3'
-    
-  services:
-    web:
-      build: .
-      command: python manage.py runserver 0.0.0.0:8000
-      volumes:
-        - .:/code
-      ports:
-        - "8000:8000"
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,::1"
+    volumes:
+      # Host study files and the SQLite database survive an image rebuild.
+      # Create the database file before the first up: touch db.sqlite3
+      - ./resources:/code/resources
+      - ./db.sqlite3:/code/db.sqlite3

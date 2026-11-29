@@ -94,7 +94,7 @@ echo "Installation complete!"
 echo "=========================================="
 echo
 echo "Starting Simple EMR System..."
-echo "Open your browser to: http://127.0.0.1:8000"
+echo "Open your browser to: http://127.0.0.1:8000/SEMRinterface/"
 echo "Press Ctrl+C to stop the server"
 echo
 read -p "Press Enter to start the server..."

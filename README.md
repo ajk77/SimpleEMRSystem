@@ -24,53 +24,53 @@ First, have a look in the screenshots directory to become familiar with the inte
 
 ### Prerequisites
 
-Python 3.10+ 
+Python 3.10 or newer. Python 3.12 is the version this install path is written for. Django 5.2 LTS is the dependency in `requirements.txt`.
 
-### Installing
+### Local install (no Docker)
 
-#### Automated Installation
+From the project root:
 
-**Windows:**
+1. `python3 -m venv semr_env` and activate it (`source semr_env/bin/activate`, or `semr_env\Scripts\activate` on Windows).
+2. `pip install -r requirements.txt`
+3. `python tools/fetch_frontend.py` so `jquery-3.6.4.min.js`, `highstock-8.2.2.js`, and `bootstrap.min.js` exist under `SEMRinterface/static/js/`. Highcharts 8.2.2 is commercial software; a license is still required for non-eval use. The fetch script may download those files. The chart page does not load them from a CDN.
+4. `python manage.py migrate`
+5. Optional: `python manage.py createsuperuser`. The chart does not require a login.
+6. `python manage.py runserver` and open `http://127.0.0.1:8000/SEMRinterface/`.
+
+`install.sh` and `install.bat` run that sequence. They start `runserver` in the foreground. Stop it with Ctrl+C.
+
+`resources/` is resolved from the project directory (`BASE_DIR`), so the study list is the same when the process is started from another working directory.
+
+A person still clicks a study, then `testUser1`, then a case. Demo case `10000101` opens on the familiar window and the select window. There is no password on this path.
+
+Settings read the process environment. `.env.example` lists the variables. Nothing in the app loads that file for you.
+
+- `DJANGO_DEBUG` defaults on for this local path.
+- `DJANGO_SECRET_KEY` is required when debug is off. The insecure literal in settings is only for debug.
+- `DJANGO_ALLOWED_HOSTS` defaults to `localhost`, `127.0.0.1`, and `::1`.
+
+SQLite stays at `db.sqlite3` in the project root. Postgres is not part of this install.
+
+`setup_wizard.py` rewrites `settings.py` and is not part of this path.
+
+### Optional Docker
+
+The image is `python:3.12-slim`. The build installs `requirements.txt` and runs `tools/fetch_frontend.py`. The entrypoint runs `migrate`, then `runserver 0.0.0.0:8000`. Compose publishes port 8000, sets `DJANGO_ALLOWED_HOSTS`, and bind-mounts `resources/` and `db.sqlite3` so study files survive a rebuild. Debug stays on.
+
 ```bash
-install.bat
+touch db.sqlite3
+docker compose up --build
 ```
 
-**Linux/Mac:**
-```bash
-chmod +x install.sh
-./install.sh
-```
-
-**Interactive Setup:**
-```python
-python setup_wizard.py
-```
-
-#### Manual Installation
-
-1. Clone repository
-2. cd into project directory
-3. Create virtual environment: `python -m venv semr_env`
-4. Activate environment: `semr_env\Scripts\activate` (Windows) or `source semr_env/bin/activate` (Linux/Mac)
-5. Install dependencies: `pip install -r requirements.txt`
-6. Run database migrations: `python manage.py migrate`
-7. Load sample data: `python manage.py load_resources`
-8. Start server: `python manage.py runserver`
-
+Open `http://127.0.0.1:8000/SEMRinterface/`. The container serves the same file-backed study, user, and case flow.
 
 ### Deployment
 
-##### Python 
-
-1. cd into project directory
-2. Activate virtual environment
-3. Run `python manage.py runserver`
-4. Open web browser to http://127.0.0.1:8000/SEMRinterface/
-5. Terminate using ctrl+break
+From the project directory, with the virtualenv active, run `python manage.py runserver` and open http://127.0.0.1:8000/SEMRinterface/. Stop the server with Ctrl+C.
 
 ### Database Setup
 
-The system uses SQLite database for data storage. The `load_resources` management command populates the database with sample studies and cases from the `resources/` directory.
+SQLite is the database. `python manage.py load_resources` copies study files into SQLite. The chart pages still read `resources/` from disk.
 
 
 ### Notes

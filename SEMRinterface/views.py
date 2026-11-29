@@ -4,6 +4,7 @@ package github.com/ajk77/SimpleEMRSystem
 
 Research-stable views restored from a2c35bf (file-backed study/user/case flow).
 """
+from django.conf import settings
 from django.http import HttpResponse, Http404
 from django.template import loader
 from django.shortcuts import redirect
@@ -11,9 +12,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 import os.path
 import json
 
-# Global variables
-dir_local = os.getcwd()
-dir_resources = os.path.join(dir_local, "resources")
+# Study files live under the project, not whatever directory started the process.
+dir_resources = os.path.join(settings.BASE_DIR, "resources")
 
 
 def _load_user_details(study_id):
