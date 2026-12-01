@@ -1,231 +1,146 @@
-"""
-Unit tests for SEMRinterface services.
+"""Tests for the hybrid data-access module.
+
+Chart JSON is read from disk. Users, assignments, steps, and selections
+come from SQLite after import.
 """
 
-import os
 import json
+import os
+import shutil
 import tempfile
-import unittest
-from unittest.mock import patch, MagicMock
-from datetime import datetime
+from pathlib import Path
 
-# Test the services in both Django and non-Django contexts
-try:
-    from django.test import TestCase
-    from ..models import Study, User, Case, Medication, CaseMedication
-    from ..services import (
-        load_json, save_json, get_study_ids, get_user_details,
-        get_case_assignments, update_case_assignments, get_case_files,
-        _get_study_or_none, _parse_datetime_value, _serialize_user_details
-    )
-    DJANGO_TESTING = True
-except ImportError:
-    # Fallback for non-Django testing
-    DJANGO_TESTING = False
-    TestCase = unittest.TestCase
+from django.conf import settings
+from django.test import TestCase
 
-    # Mock the imports
-    class MockStudy:
-        objects = MagicMock()
-
-    class MockUser:
-        objects = MagicMock()
-
-    # Import with mocks
-    with patch('SEMRinterface.services.Study', MockStudy), \
-         patch('SEMRinterface.services.User', MockUser):
-        from ..services import (
-            load_json, save_json, get_study_ids, get_user_details,
-            get_case_assignments, update_case_assignments, get_case_files,
-            _get_study_or_none, _parse_datetime_value, _serialize_user_details
-        )
+from SEMRinterface.models import Assignment, Case, CaseStep, Selection, Study
+from SEMRinterface.services import (
+    export_selections_jsonl,
+    import_study,
+    list_study_ids,
+    load_json,
+    read_chart_bundle,
+    step_windows,
+)
 
 
 class TestJSONUtilities(TestCase):
-    """Test JSON loading and saving utilities."""
-
     def setUp(self):
-        self.test_data = {"key": "value", "number": 42}
         self.temp_file = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.json')
         self.temp_file.close()
+        self.test_data = {"key": "value", "number": 42}
 
     def tearDown(self):
         if os.path.exists(self.temp_file.name):
             os.unlink(self.temp_file.name)
 
     def test_load_json_success(self):
-        """Test successful JSON loading."""
-        with open(self.temp_file.name, 'w') as f:
-            json.dump(self.test_data, f)
-
-        result = load_json(self.temp_file.name)
-        self.assertEqual(result, self.test_data)
+        with open(self.temp_file.name, 'w') as handle:
+            json.dump(self.test_data, handle)
+        self.assertEqual(load_json(self.temp_file.name), self.test_data)
 
     def test_load_json_file_not_found(self):
-        """Test loading non-existent file."""
-        result = load_json("nonexistent.json")
-        self.assertIsNone(result)
+        self.assertIsNone(load_json("nonexistent.json"))
 
     def test_load_json_invalid_json(self):
-        """Test loading invalid JSON."""
-        with open(self.temp_file.name, 'w') as f:
-            f.write("invalid json")
-
-        result = load_json(self.temp_file.name)
-        self.assertIsNone(result)
-
-    def test_save_json(self):
-        """Test JSON saving."""
-        save_json(self.test_data, self.temp_file.name)
-
-        with open(self.temp_file.name, 'r') as f:
-            loaded = json.load(f)
-
-        self.assertEqual(loaded, self.test_data)
+        with open(self.temp_file.name, 'w') as handle:
+            handle.write("invalid json")
+        self.assertIsNone(load_json(self.temp_file.name))
 
 
-class TestStudyOperations(TestCase):
-    """Test study-related operations."""
+class TestImportAndChartFiles(TestCase):
+    def test_list_study_ids_keeps_only_study_folders(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        os.makedirs(os.path.join(root, 'demo_study'))
+        os.makedirs(os.path.join(root, 'notes'))
+        self.assertEqual(list_study_ids(root), ['demo_study'])
 
-    def setUp(self):
-        if DJANGO_TESTING:
-            # Create test study
-            self.study = Study.objects.create(
-                study_id="test_study",
-                data_layout={"layout": "test"},
-                variable_details={"vars": "test"}
-            )
+    def test_demo_import_steps_assignments_and_results(self):
+        root = Path(settings.BASE_DIR) / 'resources'
+        import_study('demo_study', root=str(root), participant_password='secret')
 
-    def tearDown(self):
-        if DJANGO_TESTING:
-            Study.objects.all().delete()
+        study = Study.objects.get(study_id='demo_study')
+        self.assertEqual(study.cases.count(), 3)
+        case = Case.objects.get(study=study, case_id='10000101')
+        steps = list(case.steps.all())
+        self.assertEqual(len(steps), 2)
+        self.assertEqual(steps[0].kind, 'familiar')
+        self.assertEqual(steps[1].kind, 'select')
+        self.assertEqual(steps[0].min_t, 1352687400000)
+        self.assertEqual(steps[1].max_t - steps[0].max_t, 86400000)
+        self.assertEqual(steps[0].opening_zoom_ms, 216000000)
+        self.assertEqual(steps[0].hour_band_ms, 86400000)
+        self.assertEqual(steps[1].opening_zoom_ms, 216000000)
+        self.assertEqual(steps[1].hour_band_ms, 86400000)
 
-    @patch('SEMRinterface.services.Study')
-    def test_get_study_ids_database(self, mock_study):
-        """Test getting study IDs from database."""
-        if not DJANGO_TESTING:
-            self.skipTest("Django not available")
+        user = study.user_set.get(user_id='testUser1')
+        self.assertEqual(user.username, 'demo_study:testUser1')
+        self.assertTrue(user.check_password('secret'))
+        assigned = list(
+            Assignment.objects.filter(user=user).order_by('id').values_list('case__case_id', flat=True)
+        )
+        self.assertEqual(assigned, ['10000101', '10000102', '10000103'])
 
-        mock_study.objects.values_list.return_value = ["study1", "study2"]
-        result = get_study_ids()
-        self.assertEqual(result, ["study1", "study2"])
+        rows = list(Selection.objects.filter(study=study).order_by('id'))
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(row.time_step == 1 for row in rows))
+        bun = next(row for row in rows if 'rowBUN' in row.selected_ids)
+        self.assertEqual(bun.case_id, '10000101')
+        self.assertEqual(bun.user_id, 'testUser1')
 
-    def test_get_study_ids_filesystem(self):
-        """Test getting study IDs from filesystem."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            # Create test directories
-            os.makedirs(os.path.join(temp_dir, "study1"))
-            os.makedirs(os.path.join(temp_dir, "study2"))
-            os.makedirs(os.path.join(temp_dir, "not_a_study.txt"))
+        windows = step_windows('demo_study', '10000101')
+        self.assertEqual(windows[1]['instruction_set'], 'select')
+        self.assertEqual(windows[1]['check_boxes'], 1)
+        self.assertEqual(windows[0]['check_boxes'], 0)
+        self.assertIn('opening_zoom_ms', windows[0])
+        self.assertIn('hour_band_ms', windows[0])
 
-            result = get_study_ids(temp_dir)
-            self.assertEqual(sorted(result), ["study1", "study2"])
+        bundle = read_chart_bundle('demo_study', '10000101', root=str(root))
+        self.assertEqual(bundle['demographics']['age'], 64)
+        self.assertIn('BUN', bundle['observations'])
 
+        exported = export_selections_jsonl(study).splitlines()
+        self.assertEqual(len(exported), 5)
+        record = json.loads(exported[2])
+        self.assertEqual(set(record), {'user_id', 'case_id', 'time_step', 'selected_ids'})
+        self.assertEqual(record['time_step'], 1)
 
-class TestUserOperations(TestCase):
-    """Test user-related operations."""
+    def test_synthea_catalog_includes_folders_without_steps(self):
+        root = Path(settings.BASE_DIR) / 'resources'
+        import_study('synthea_study', root=str(root))
+        study = Study.objects.get(study_id='synthea_study')
+        self.assertEqual(study.cases.count(), 9)
+        with_steps = sum(1 for case in study.cases.all() if case.steps.exists())
+        self.assertEqual(with_steps, 3)
+        empty_count = sum(1 for case in study.cases.all() if not case.steps.exists())
+        self.assertEqual(empty_count, 6)
+        self.assertFalse(CaseStep.objects.filter(case__study=study, case__case_id='0d1b9031-9cf6-4373-b340-47c05e3a368e').exists())
 
-    def setUp(self):
-        if DJANGO_TESTING:
-            self.study = Study.objects.create(
-                study_id="test_study",
-                data_layout={},
-                variable_details={}
-            )
-            self.user = User.objects.create(
-                study=self.study,
-                user_id="test_user",
-                cases_assigned=["case1", "case2"],
-                cases_completed=["case1"]
-            )
+    def test_second_import_does_not_duplicate_results(self):
+        root = Path(settings.BASE_DIR) / 'resources'
+        import_study('demo_study', root=str(root))
+        import_study('demo_study', root=str(root))
+        self.assertEqual(Selection.objects.filter(study__study_id='demo_study').count(), 5)
+        self.assertEqual(CaseStep.objects.filter(case__case_id='10000101').count(), 2)
 
-    def tearDown(self):
-        if DJANGO_TESTING:
-            User.objects.all().delete()
-            Study.objects.all().delete()
-
-    def test_parse_datetime_value_none(self):
-        """Test parsing None datetime value."""
-        result = _parse_datetime_value(None)
-        self.assertIsNone(result)
-
-    def test_parse_datetime_value_string(self):
-        """Test parsing string datetime value."""
-        if DJANGO_TESTING:
-            test_str = "2023-01-01T00:00:00Z"
-            result = _parse_datetime_value(test_str)
-            self.assertIsInstance(result, datetime)
-
-    def test_parse_datetime_value_timestamp(self):
-        """Test parsing timestamp datetime value."""
-        timestamp = 1672531200.0  # 2023-01-01 00:00:00 UTC
-        result = _parse_datetime_value(timestamp)
-        self.assertIsInstance(result, datetime)
-
-    @patch('SEMRinterface.services.DJANGO_AVAILABLE', True)
-    @patch('SEMRinterface.services.Study')
-    @patch('SEMRinterface.services.User')
-    def test_get_user_details_database(self, mock_user, mock_study):
-        """Test getting user details from database."""
-        if not DJANGO_TESTING:
-            self.skipTest("Django not available")
-
-        # Mock the database objects
-        mock_study_obj = MagicMock()
-        mock_study.objects.get.return_value = mock_study_obj
-
-        mock_user_obj = MagicMock()
-        mock_user_obj.user_id = "user1"
-        mock_user_obj.last_accessed = None
-        mock_user_obj.cases_assigned = ["case1"]
-        mock_user_obj.cases_completed = ["case1"]
-        mock_user.objects.filter.return_value = [mock_user_obj]
-
-        result = get_user_details("test_study")
-        self.assertIsInstance(result, dict)
-        self.assertIn("user1", result)
-
-
-class TestCaseOperations(TestCase):
-    """Test case-related operations."""
-
-    def setUp(self):
-        if DJANGO_TESTING:
-            self.study = Study.objects.create(
-                study_id="test_study",
-                data_layout={},
-                variable_details={}
-            )
-            self.case = Case.objects.create(
-                study=self.study,
-                case_id="test_case",
-                demographics={"age": 30},
-                observations={"bp": "120/80"},
-                note_panel_data={"notes": "test"},
-                case_details={"summary": "test case"}
-            )
-
-    def tearDown(self):
-        if DJANGO_TESTING:
-            Case.objects.all().delete()
-            Study.objects.all().delete()
-
-    def test_get_case_files_filesystem(self):
-        """Test getting case files from filesystem."""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            # Create case directory structure
-            case_dir = os.path.join(temp_dir, "test_study", "cases_all", "test_case")
-            os.makedirs(case_dir)
-
-            # Create test files
-            test_data = {"test": "data"}
-            with open(os.path.join(case_dir, "demographics.json"), 'w') as f:
-                json.dump(test_data, f)
-
-            result = get_case_files("test_study", "test_case", temp_dir)
-            self.assertIsInstance(result, dict)
-            self.assertIn("demographics", result)
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_same_user_id_in_two_studies(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        for study_id in ('one_study', 'two_study'):
+            study_dir = Path(root) / study_id
+            (study_dir / 'cases_all' / 'caseA').mkdir(parents=True)
+            (study_dir / 'user_details.json').write_text(json.dumps({
+                'shared': {'cases_assigned': ['caseA'], 'cases_completed': [], 'last_accessed': None},
+            }))
+            (study_dir / 'case_details.json').write_text(json.dumps({
+                'caseA': [{
+                    'min_t': 1, 'max_t': 2, 'check_boxes': 0, 'instruction_set': 'familiar',
+                }],
+            }))
+            import_study(study_id, root=root, participant_password='pw')
+        users = list(Study.objects.get(study_id='one_study').user_set.all())
+        self.assertEqual(users[0].user_id, 'shared')
+        other = Study.objects.get(study_id='two_study').user_set.get()
+        self.assertEqual(other.user_id, 'shared')
+        self.assertNotEqual(users[0].username, other.username)

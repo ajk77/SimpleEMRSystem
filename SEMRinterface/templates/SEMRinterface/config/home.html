@@ -1,0 +1,21 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Configuration{% endblock %}
+
+{% block lede %}Choose a study, then edit its users, cases, and steps.{% endblock %}
+
+{% block content %}
+<h1>Configuration</h1>
+<p>Studies on this install:</p>
+<ul class="study-list">
+    {% for study in studies %}
+    <li><a class="study-card" href="{% url 'config_study' study.study_id %}">{{ study.study_id }}</a></li>
+    {% empty %}
+    <li>No studies have been imported.</li>
+    {% endfor %}
+</ul>
+<form method="post" action="{% url 'admin_logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-ghost">Log out</button>
+</form>
+{% endblock %}

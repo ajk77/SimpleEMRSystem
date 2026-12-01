@@ -75,11 +75,8 @@ echo "Loading resources into database..."
 "$VENV_PY" manage.py load_resources
 
 echo
-read -p "Would you like to create an admin user? (y/n): " create_admin
-if [[ $create_admin == "y" || $create_admin == "Y" ]]; then
-    echo "Creating admin user..."
-    "$VENV_PY" manage.py createsuperuser
-fi
+echo "Bootstrapping admin account when SEMR_ADMIN_USERNAME and SEMR_ADMIN_PASSWORD are set..."
+"$VENV_PY" manage.py bootstrap_admin
 
 if [ ! -d "resources" ]; then
     echo "Creating resources directory..."
@@ -94,8 +91,7 @@ echo "Installation complete!"
 echo "=========================================="
 echo
 echo "Starting Simple EMR System..."
-echo "Open your browser to: http://127.0.0.1:8000"
+echo "Open your browser to: http://127.0.0.1:8000/SEMRinterface/"
 echo "Press Ctrl+C to stop the server"
 echo
-read -p "Press Enter to start the server..."
 "$VENV_PY" manage.py runserver

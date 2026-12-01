@@ -1,6 +1,6 @@
 """
 SEMRproject/urls.py
-version 2024.1
+version 2024.2
 package github.com/ajk77/SimpleEMRSystem
 Modified by AndrewJKing.com|@andrewsjourney
 

@@ -1,6 +1,6 @@
 """
 SEMRproject/settings.py
-version 2024.1
+version 2024.2
 package github.com/ajk77/SimpleEMRSystem
 Modified by AndrewJKing.com|@andrewsjourney
 
@@ -51,9 +51,9 @@ MANAGERS = ADMINS
 # Custom user model
 AUTH_USER_MODEL = 'SEMRinterface.User'
 
-# Research-stable default: no login. Set SEMR_REQUIRE_LOGIN=1 to enable Django auth.
-SEMR_REQUIRE_LOGIN = os.environ.get('SEMR_REQUIRE_LOGIN', '0').lower() in ('1', 'true', 'yes')
+# Participant and admin logins are required. There is no switch to turn them off.
 LOGIN_URL = '/SEMRinterface/login/'
+LOGIN_REDIRECT_URL = '/SEMRinterface/'
 
 # Eye-tracking / highlighting studies need a locked 1920x1080 viewer.
 # Default off. Toggle from Lab settings on the study selection (home) screen,

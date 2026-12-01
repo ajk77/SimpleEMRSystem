@@ -1,0 +1,28 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Admin login{% endblock %}
+
+{% block lede %}Admin sign-in for study, user, case, and step configuration.{% endblock %}
+
+{% block content %}
+<h1>Admin login</h1>
+{% if error %}
+<p class="login-error" role="alert">{{ error }}</p>
+{% endif %}
+<form method="post" action="{% url 'admin_login' %}" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>Admin</legend>
+        <label>
+            Username
+            <input type="text" name="username" id="username" autocomplete="username" required>
+        </label>
+        <label>
+            Password
+            <input type="password" name="password" id="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn">Sign in</button>
+    </fieldset>
+</form>
+<p class="picker-back"><a href="{% url 'participant_login' %}">Participant login</a></p>
+{% endblock %}

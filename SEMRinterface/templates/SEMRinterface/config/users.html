@@ -1,0 +1,43 @@
+{% extends "SEMRinterface/picker_base.html" %}
+
+{% block title %}Users{% endblock %}
+
+{% block lede %}Participant accounts in {{ study.study_id }}.{% endblock %}
+
+{% block content %}
+<h1>Users</h1>
+<p>Study {{ study.study_id }}. A user id is unique inside this study.</p>
+{% if error %}
+<p class="login-error" role="alert">{{ error }}</p>
+{% endif %}
+<div class="table-wrap">
+    <table class="picker-table">
+        <thead>
+            <tr>
+                <th scope="col">User id</th>
+                <th scope="col">Active</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for participant in participants %}
+            <tr>
+                <th scope="row"><a href="{% url 'config_user' study.study_id participant.user_id %}">{{ participant.user_id }}</a></th>
+                <td>{% if participant.is_active %}Yes{% else %}Retired{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="2">No participants yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<form method="post" action="" class="lab-settings">
+    {% csrf_token %}
+    <fieldset>
+        <legend>New participant</legend>
+        <label>User id <input type="text" name="user_id" required></label>
+        <label>Password <input type="password" name="password" required></label>
+        <button type="submit" class="btn">Create user</button>
+    </fieldset>
+</form>
+<p class="picker-back"><a class="btn btn-ghost" href="{% url 'config_study' study.study_id %}">{{ study.study_id }}</a></p>
+{% endblock %}
