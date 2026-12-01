@@ -1,125 +1,174 @@
 # Simple EMR System
 
-This code can be used for Electronic Medical Record
+Version 2024.2.
 
-### Importing custom patient data
+Simple EMR System is a local electronic medical record interface for laboratory studies of EMR design and usability. A participant signs in and opens assigned cases. An admin signs in to configure studies, users, cases, and steps.
 
-To import custom data:
+This file is the local install and first-run guide.
 
-1. Prepare your data in the same JSON format as the sample studies
-2. Place data files in `resources/<study_id>/` directory
-3. Run `python manage.py load_resources` to populate the database
+## Prerequisites
 
-The system expects the following structure:
-- `data_layout.json`: Defines the UI layout
-- `variable_details.json`: Variable metadata
-- `med_details.json`: Medication information
-- `user_details.json`: User assignments
-- `case_details.json`: Case metadata
-- `cases_all/<case_id>/`: Individual case data files
+Python 3.10 or newer. The install scripts and the Docker image use Python 3.12. `requirements.txt` installs Django 5.2 LTS.
 
-## Getting Started
+The install downloads the chart scripts, so that step needs network access.
 
-First, have a look in the screenshots directory to become familiar with the interface design. 
+## Passwords for the first run
 
-### Prerequisites
+Settings read the process environment. `.env.example` lists the variable names. Export the ones below in the same shell you use for the install scripts, `load_resources`, `bootstrap_admin`, and `runserver`.
 
-Python 3.10 or newer. Python 3.12 is the version this install path is written for. Django 5.2 LTS is the dependency in `requirements.txt`.
+```bash
+export SEMR_ADMIN_USERNAME='admin'
+export SEMR_ADMIN_PASSWORD='replace-with-a-password'
+export SEMR_PARTICIPANT_PASSWORD='replace-with-a-password'
+```
 
-### Local install (no Docker)
+On Windows `cmd`:
 
-From the project root:
+```bat
+set SEMR_ADMIN_USERNAME=admin
+set SEMR_ADMIN_PASSWORD=replace-with-a-password
+set SEMR_PARTICIPANT_PASSWORD=replace-with-a-password
+```
 
-1. `python3 -m venv semr_env` and activate it (`source semr_env/bin/activate`, or `semr_env\Scripts\activate` on Windows).
-2. `pip install -r requirements.txt`
-3. `python tools/fetch_frontend.py` so `jquery-3.6.4.min.js`, `highstock-8.2.2.js`, and `bootstrap.min.js` exist under `SEMRinterface/static/js/`. Highcharts 8.2.2 is commercial software; a license is still required for non-eval use. The fetch script may download those files. The chart page does not load them from a CDN.
-4. `python manage.py migrate`
-5. `python manage.py load_resources` to import users, assignments, steps, and existing result lines. Set `SEMR_PARTICIPANT_PASSWORD` first if imported participants should have a password. Chart JSON stays in `resources/`.
-6. `python manage.py bootstrap_admin` after setting `SEMR_ADMIN_USERNAME` and `SEMR_ADMIN_PASSWORD`. If either is unset, the command prints a notice and does not create an account.
-7. `python manage.py runserver` and open `http://127.0.0.1:8000/SEMRinterface/`.
+`python manage.py bootstrap_admin` reads `SEMR_ADMIN_USERNAME` and `SEMR_ADMIN_PASSWORD` from the environment and creates a staff admin. Run it after `migrate`. If either variable is missing, the command prints:
 
-`install.sh` and `install.bat` run that sequence without stopping for a prompt. They start `runserver` in the foreground. Stop it with Ctrl+C.
+```text
+SEMR_ADMIN_USERNAME and SEMR_ADMIN_PASSWORD are not both set. No admin account was created.
+```
 
-`resources/` is resolved from the project directory (`BASE_DIR`), so studies are found when the process is started from another working directory.
+Running it again for an admin who already exists leaves that password as it is. A username that already belongs to a participant is left unchanged.
 
-A participant signs in with a study, a user id, and a password, and then sees only assigned cases. An admin signs in at `http://127.0.0.1:8000/SEMRinterface/config/login/` and opens the configuration pages. The open study/user picker is not served. Demo case `10000101` still opens on the familiar window and the select window after `testUser1` signs in.
+`python manage.py load_resources` applies `SEMR_PARTICIPANT_PASSWORD` when it creates a participant. Set that variable before the first import, including before `install.sh` or `install.bat`. A later import leaves an existing password as it is. If the variable is unset when the account is created, the account is stored with an unusable password. Sign in as admin and set a password on that user's configuration page.
 
-Passwords are Django hashes. They are not written into `user_details.json` or `stored_results.txt`.
+Passwords are stored as Django hashes in SQLite. `user_details.json` holds the user id and the case assignments.
 
-The admin pages are under `/SEMRinterface/config/`, in study, user, case, and step language. Django's `/admin/` site is not where those are edited. An admin can create and retire participants, set passwords, assign a case once it has a step list, and edit each step's time range, familiar or select kind, opening zoom, and hour band. The chart reads those values on the next page load. Opening zoom defaults to 2.5 days and the hour band defaults to 24 hours. Results export as JSON lines with `user_id`, `case_id`, `time_step`, and `selected_ids`.
+## Install
 
-Settings read the process environment. `.env.example` lists the variables. Nothing in the app loads that file for you.
+Run this from the project root, with the variables above exported.
 
-- `DJANGO_DEBUG` defaults on for this local path.
-- `DJANGO_SECRET_KEY` is required when debug is off. The insecure literal in settings is only for debug.
-- `DJANGO_ALLOWED_HOSTS` defaults to `localhost`, `127.0.0.1`, and `::1`.
-- `SEMR_ADMIN_USERNAME` and `SEMR_ADMIN_PASSWORD` feed `bootstrap_admin`.
-- `SEMR_PARTICIPANT_PASSWORD` is applied to participant rows created by `load_resources`.
+### Linux and macOS
 
-SQLite stays at `db.sqlite3` in the project root. Postgres is not part of this install.
+```bash
+chmod +x install.sh
+./install.sh
+```
 
-`setup_wizard.py` rewrites `settings.py` and is not part of this path.
+### Windows
 
-### Optional Docker
+```bat
+install.bat
+```
 
-The image is `python:3.12-slim`. The build installs `requirements.txt` and runs `tools/fetch_frontend.py`. The entrypoint runs `migrate`, `load_resources`, `bootstrap_admin`, then `runserver 0.0.0.0:8000`. Compose publishes port 8000, sets `DJANGO_ALLOWED_HOSTS`, passes the admin and participant password variables through when they are set in the environment, and bind-mounts `resources/` and `db.sqlite3` so study files and the database survive a rebuild. Debug stays on.
+Each script creates a `semr_env` virtual environment, installs `requirements.txt`, downloads the chart scripts, runs `migrate`, `load_resources`, and `bootstrap_admin`, then starts `runserver` in the foreground. Stop the server with Ctrl+C.
+
+### Manual install
+
+```bash
+python3 -m venv semr_env
+source semr_env/bin/activate
+python -m pip install -r requirements.txt
+python tools/fetch_frontend.py
+python manage.py migrate
+python manage.py load_resources
+python manage.py bootstrap_admin
+python manage.py runserver
+```
+
+On Windows, activate with `semr_env\Scripts\activate`.
+
+`python tools/fetch_frontend.py` saves these files under `SEMRinterface/static/js/`:
+
+- `jquery-3.6.4.min.js`
+- `highstock-8.2.2.js`
+- `bootstrap.min.js`
+
+They are gitignored. The chart page loads them from that directory. Highcharts 8.2.2 is commercial software. A license is still required for use beyond evaluation.
+
+`python manage.py migrate` creates `db.sqlite3` in the project root. That SQLite file is the database for this install.
+
+`python manage.py load_resources` imports users, assignments, steps, and existing result lines from each `resources/*_study` directory. `python manage.py load_resources --reset` deletes those imported studies and loads them again. Admin accounts stay.
+
+`python manage.py runserver` serves http://127.0.0.1:8000/SEMRinterface/ . The `resources/` directory is the one next to `manage.py`, so studies are found when the server is started from another working directory.
+
+`setup_wizard.py` is deprecated. It rewrites `SEMRproject/settings.py`. Use the environment variables above.
+
+## Sign in
+
+### Admin, first time
+
+When `bootstrap_admin` prints `Created admin account …`, open:
+
+http://127.0.0.1:8000/SEMRinterface/config/login/
+
+Sign in with `SEMR_ADMIN_USERNAME` and `SEMR_ADMIN_PASSWORD`. Configuration is at http://127.0.0.1:8000/SEMRinterface/config/ and lists the imported studies. Open a study for its users, cases, and results.
+
+On a user page you can create a participant, set a password, retire or restore the account, and assign a case that already has a step list. On a case's steps page you can set each step's time range in Unix milliseconds, its kind (`familiar` or `select`), the opening zoom, and the hour band. Opening zoom defaults to 2.5 days. The hour band defaults to 24 hours. The next time a participant opens the case, the chart uses the saved steps.
+
+Results for a study are at `/SEMRinterface/config/<study_id>/results/`. **Export JSON lines** downloads one JSON object per line, with `user_id`, `case_id`, `time_step`, and `selected_ids`.
+
+Study configuration is this set of pages. Django's site at `/admin/` is separate.
+
+A signed-in admin who opens `/SEMRinterface/` lands on the configuration home.
+
+### Participant
+
+Open:
+
+http://127.0.0.1:8000/SEMRinterface/login/
+
+Choose the study, enter the user id, and enter the participant password. The participant then sees their assigned cases.
+
+Sample accounts imported from `user_details.json`:
+
+| Study | User ids |
+| --- | --- |
+| `demo_study` | `testUser1`, `testUser2` |
+| `synthea_study` | `demo_234`, `demo2` |
+
+`testUser1` in `demo_study` is assigned case `10000101`. That case imports two steps: familiar, then select.
+
+An anonymous visit to http://127.0.0.1:8000/SEMRinterface/ goes to the participant login. A signed-in participant lands on their case list. Each login page links to the other.
+
+## Chart JSON stays on disk
+
+Accounts, assignments, steps, and selections live in `db.sqlite3`. The chart reads these files from disk on each case open, under `resources/<study_id>/`:
+
+- `data_layout.json`
+- `variable_details.json`
+- `med_details.json`
+- `cases_all/<case_id>/demographics.json`
+- `cases_all/<case_id>/observations.json`
+- `cases_all/<case_id>/medications.json`
+- `cases_all/<case_id>/note_panel_data.json`
+
+`load_resources` leaves those files in place. On the first import of a study it copies existing lines from `stored_results.txt` into SQLite. Later selections are saved in SQLite. Export them from the study's results page.
+
+## Environment
+
+| Variable | Role |
+| --- | --- |
+| `DJANGO_DEBUG` | Default on (`1`, `true`, or `yes`). Set `0`, `false`, or `no` to turn debug off. |
+| `DJANGO_SECRET_KEY` | Required when debug is off. While debug is on, settings use an insecure local default. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host list. When unset: `localhost`, `127.0.0.1`, `::1`. |
+| `SEMR_ADMIN_USERNAME` | Admin username for `bootstrap_admin`. |
+| `SEMR_ADMIN_PASSWORD` | Admin password for `bootstrap_admin`. |
+| `SEMR_PARTICIPANT_PASSWORD` | Password applied to participant accounts that `load_resources` creates. |
+| `SEMR_EYE_TRACKING_MODE` | Factory default for the viewer layout lock. Default off (`0`). When on, the case viewer stays locked at 1920×1080. The case-list checkbox overrides it. |
+
+## Docker
+
+Optional local container. The image is `python:3.12-slim`. The build installs `requirements.txt` and runs `tools/fetch_frontend.py`. On start, the container runs `migrate`, `load_resources`, `bootstrap_admin`, and `runserver 0.0.0.0:8000`.
+
+Compose publishes port 8000, leaves debug on, sets `DJANGO_ALLOWED_HOSTS`, and passes `SEMR_ADMIN_USERNAME`, `SEMR_ADMIN_PASSWORD`, and `SEMR_PARTICIPANT_PASSWORD` into the container. It bind-mounts `resources/` and `db.sqlite3`, so study files and the database stay on the host across a rebuild.
+
+Create the database file first, so the mount is a file:
 
 ```bash
 touch db.sqlite3
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:8000/SEMRinterface/`. The container serves the same participant login and chart. Chart series stay in the mounted `resources/` directory.
-
-### Deployment
-
-From the project directory, with the virtualenv active, run `python manage.py runserver` and open http://127.0.0.1:8000/SEMRinterface/. Stop the server with Ctrl+C.
-
-### Database Setup
-
-SQLite is the database. `python manage.py load_resources` copies study files into SQLite. The chart pages still read `resources/` from disk.
-
-
-### Notes
-
-The SEMRinterface in meant to run in full screen mode on a 1920 x 1080 resolution monitor. Responsive html is not
-currently supported. 
-
-## Secondary Use
-
-### Included data
-Two example studies are included in the Simple EMR System repository: demo_study and synthea_study. Demo_study includes three synthetic patient cases created by scrambling the contents of de-identified records from a larger set of patients from a hospital’s Cerner EMR system. Synthea_study includes 25 intensive care unit (ICU) encounters from the Synthea COVID-19 dataset (available at https://synthea.mitre.org/downloads).
-
-Included case data can be found at:
-1. https://github.com/ajk77/SimpleEMRSystem/tree/master/resources/synthea_study
-2. https://github.com/ajk77/SimpleEMRSystem/tree/master/resources/demo_study 
-
-### Importing custom patient data
-To preprocess Synthea cases for display on the Simple EMR System: 
-1. Download the source data and extract it into the ‘resources’ folder. 
-2. Adjust parameters, such as the input and output directories, in the Synthea data loading script (‘loaddata_synthea.py’) and execute the script. 
-3. View details about each processed case in ‘list_case_dicts.json’. 
-4. Select cases to use in the study and add them to ‘case_details.json’ 
-5. assign them to users in ‘user_details.json’. 
-6. adjust display groups, medication routes, display names, and display locations in ‘variable_details.json,’ ‘med_details.json,’ and ‘data_layout.json.’ 
-
-To load in data from other sources, you will need to create a custom 'loaddata' file. If your data source is a database, consider usings Django's Models.py (https://docs.djangoproject.com/en/3.1/topics/db/models/). 
-
-You may also edit JSON file directly in order to create custom cases.
-
-### Eye-tracking research
-Components related to eye-tracking are turned off in this version because accuracy across different environments can 
-not be guaranteed. If you are interested in using SEMRinterface with a remote eye-tracking device, please see the
-following:
-* EyeBrowserPy (<https://github.com/ajk77/EyeBrowserPy>)
-* Leveraging Eye Tracking to Prioritize Relevant Medical Record Data: Comparative Machine Learning Study 
-(<https://www.jmir.org/2020/4/e15876/>)
-* Eye-tracking for clinical decision support: A method to capture automatically what physicians are viewing in 
-the EMR (<https://www.ncbi.nlm.nih.gov/pubmed/28815151>)
-
-## Versioning
-
-Version 2024.2. For the versions available, see https://github.com/ajk77/SimpleEMRSystem
+Export the password variables in that shell before `docker compose`, or place them in a `.env` file beside `docker-compose.yml` for Compose to interpolate. Open http://127.0.0.1:8000/SEMRinterface/ . The container serves the same logins and the same chart. Chart JSON stays in the mounted `resources/` directory.
 
 ## Authors
 
@@ -169,10 +218,3 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
-## Acknowledgments
-
-* Harry Hochheiser
-	* Twitter (https://twitter.com/hshoch)
-* Gilles Clermont
-* Milos Hauskrecht 
