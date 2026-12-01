@@ -1,0 +1,3 @@
+subject_id,hadm_id,stay_id,caregiver_id,starttime,endtime,storetime,itemid,amount,amountuom,rate,rateuom,orderid,linkorderid,ordercategoryname,secondaryordercategoryname,ordercomponenttypedescription,ordercategorydescription,patientweight,totalamount,totalamountuom,isopenbag,continueinnextdept,statusdescription,originalamount,originalrate
+100001,200001,300001,1,2180-01-01 18:00:00,2180-01-01 20:00:00,2180-01-01 18:00:00,221906,5,mg,0.1,mcg/kg/min,1,1,01-Drips,,Main order parameter,Continuous IV,80.5,,,,,FinishedRunning,5,0.1
+100001,200001,300001,1,2180-01-02 09:00:00,2180-01-02 09:01:00,2180-01-02 09:00:00,226361,500,mL,,,2,2,03-IV Fluid Bolus,,,,80.5,,,,,FinishedRunning,500,

@@ -1,0 +1,4 @@
+subject_id,hadm_id,emar_id,emar_seq,poe_id,pharmacy_id,enter_provider_id,charttime,medication,event_txt,scheduletime,storetime
+100001,200001,100001-10,10,,502,,2180-01-01 20:00:00,Vancomycin,Administered,2180-01-01 20:00:00,2180-01-01 20:05:00
+100001,200001,100001-11,11,,504,,2180-01-02 10:00:00,Insulin,Not Given,2180-01-02 10:00:00,2180-01-02 10:00:00
+100001,200001,100001-12,12,,503,,2180-01-06 01:00:00,Aspirin,Administered,2180-01-06 01:00:00,2180-01-06 01:00:00

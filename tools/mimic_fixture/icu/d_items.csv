@@ -1,0 +1,7 @@
+itemid,label,abbreviation,linksto,category,unitname,param_type,lownormalvalue,highnormalvalue
+220045,Heart Rate,HR,chartevents,Routine Vital Signs,bpm,Numeric,60,100
+223835,Inspired O2 Fraction,FiO2,chartevents,Respiratory,%,Numeric,,
+223758,Code Status,Code Status,chartevents,General,,Text,,
+220621,Glucose,FS Gluc,chartevents,Labs,mg/dL,Numeric,70,100
+221906,Norepinephrine,Norepi,inputevents,Medications,mg,Numeric,,
+226361,NaCl 0.9%,NaCl,inputevents,Fluids/Intake,mL,Numeric,,
