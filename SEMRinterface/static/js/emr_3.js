@@ -655,6 +655,40 @@ function getchartT(id) {
 		});
 }
 
+// The navigator series is hidden, so Highstock gives its axis no scale and a
+// drag cannot be turned back into timestamps. Pin that axis to this step's window.
+// A move only slides the mask. updateExtremes runs once, after the button is up,
+// so the lab strips and every chart in chartsContainers share that one range.
+var time_selector_release = null;
+
+function time_selector_range_is_final(e) {
+    var dom = e && e.DOMEvent;
+    var kind = dom && (dom.DOMType || dom.type);
+    return kind !== 'mousemove' && kind !== 'touchmove';
+}
+
+function on_time_selector_extremes(e) {
+    if (e.min == null || e.max == null || isNaN(e.min) || isNaN(e.max)) {
+        return;
+    }
+    selectedMin = e.min;
+    selectedMax = e.max;
+    if (!time_selector_range_is_final(e)) {
+        return;
+    }
+    if (e.trigger === 'navigator' && e.DOMEvent) {
+        if (time_selector_release) {
+            clearTimeout(time_selector_release);
+        }
+        time_selector_release = setTimeout(function () {
+            time_selector_release = null;
+            updateExtremes();
+        }, 0);
+        return;
+    }
+    updateExtremes();
+}
+
 // Creates the time selector chart //
 function getchartTS(id,case_details,time_step=0) {
     apply_step_durations(case_details, time_step);
@@ -670,8 +704,16 @@ function getchartTS(id,case_details,time_step=0) {
                     this.xAxis[0].setExtremes(Math.max(range.min, range.max-opening_zoom_ms), range.max);
                 }} // On load update selected range // step opening zoom
                 },
-            scrollbar: {enabled: false},
-            navigator: {enabled: true, height: 35, top:0},
+            scrollbar: {enabled: false, liveRedraw: false},
+            navigator: {
+                enabled: true,
+                height: 35,
+                top: 0,
+                xAxis: {
+                    min: case_details[time_step].min_t,
+                    max: case_details[time_step].max_t
+                }
+            },
             //navigator: {enabled: true, height: 500, top:40},
             rangeSelector : {
                 enabled: false,
@@ -687,7 +729,7 @@ function getchartTS(id,case_details,time_step=0) {
             legend: { enabled: false},
             credits: { enabled:false},
             xAxis: {top: -10,labels: {enabled: false}, min: case_details[time_step].min_t, max: case_details[time_step].max_t,
-                events: {afterSetExtremes: function (e) {selectedMin = e.min;selectedMax = e.max;updateExtremes();}}},
+                events: {afterSetExtremes: on_time_selector_extremes}},
             yAxis:{ labels: { enabled:false }, title: { text: null}} // top is what flips the navigator
     });
 	displayed_min_t = case_details[time_step].min_t;
