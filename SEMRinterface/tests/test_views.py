@@ -651,3 +651,63 @@ class DemoStudyFlowTests(TestCase):
         self.assertFalse(hasattr(models, "CaseSelection"))
         from SEMRproject import __VERSION__
         self.assertEqual(__VERSION__, "2024.2")
+
+    def test_time_selector_publishes_one_range_on_release(self):
+        script = (Path(settings.BASE_DIR) / "SEMRinterface/static/js/emr_3.js").read_text()
+        self.assertIn("function updateExtremes()", script)
+        self.assertIn("function add_vertical_point(", script)
+        self.assertIn("chartsContainers", script)
+        self.assertIn("#lab-time1", script)
+        self.assertIn("plot-line-1", script)
+        handler = script.split("function on_time_selector_extremes", 1)[1].split(
+            "function getchartTS", 1
+        )[0]
+        self.assertIn("selectedMin = e.min", handler)
+        self.assertIn("selectedMax = e.max", handler)
+        self.assertIn("time_selector_range_is_final(e)", handler)
+        self.assertIn("updateExtremes()", handler)
+        self.assertIn("mousemove", script)
+        self.assertIn("touchmove", script)
+        self.assertIn("afterSetExtremes: on_time_selector_extremes", script)
+        selector = script.split("function getchartTS", 1)[1]
+        self.assertIn("min: case_details[time_step].min_t", selector)
+        self.assertIn("max: case_details[time_step].max_t", selector)
+        navigator = selector.split("navigator: {", 1)[1].split("rangeSelector", 1)[0]
+        self.assertIn("min: case_details[time_step].min_t", navigator)
+        self.assertIn("max: case_details[time_step].max_t", navigator)
+        self.assertIn("liveRedraw: false", script)
+        compat = (
+            Path(settings.BASE_DIR) / "SEMRinterface/static/js/emr_3_highcharts_compat.js"
+        ).read_text()
+        self.assertIn("global.updateExtremes", compat)
+        self.assertIn("chartsContainers", compat)
+        self.assertIn("#lab-time1", compat)
+
+    def test_fluid_viewer_lines_time_axes_up_with_columns(self):
+        template = (
+            Path(settings.BASE_DIR)
+            / "SEMRinterface"
+            / "templates"
+            / "SEMRinterface"
+            / "case_viewer.html"
+        ).read_text()
+        css = (
+            Path(settings.BASE_DIR)
+            / "SEMRinterface"
+            / "static"
+            / "custom_css"
+            / "viewer_fluid.css"
+        ).read_text()
+        self.assertIn("chart-stage", template)
+        self.assertIn("time-top time-labs", template)
+        self.assertIn("time-bottom time-labs", template)
+        self.assertIn("panel-physio", template)
+        self.assertIn("panel-med", template)
+        self.assertIn("panel-labs", template)
+        self.assertIn("emr_3_highcharts_compat.js", template)
+        self.assertIn('"tphys tmed tlabs"', css)
+        self.assertIn('"phys med labs"', css)
+        self.assertIn('"bphys bmed blabs"', css)
+        self.assertIn("body.eye-tracking-on", css)
+        self.assertIn("min-width: 1920px", css)
+        self.assertNotIn("updateExtremes", css)

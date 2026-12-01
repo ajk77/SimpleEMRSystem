@@ -1,8 +1,12 @@
 /*
- * Optional fluid/responsive case-viewer layout when eye-tracking mode is off.
+ * Fluid case-viewer layout when eye-tracking mode is off.
  * Linked after bs_3.css from case_viewer.html. When Lab settings enables
  * SEMR_EYE_TRACKING_MODE, body.eye-tracking-on keeps the locked instrument.
  * Do not restyle pickers here.
+ *
+ * The upper and lower time strips share a grid with the physio, medication,
+ * and lab columns, so those x-axes stay on the columns at every width.
+ * Lab strips use the same column count as the lab tiles.
  */
 
 /* ---- Eye-tracking ON: pixel-stable 1920-ish instrument ---- */
@@ -19,78 +23,334 @@ body.eye-tracking-on .container {
 
 /* ---- Eye-tracking OFF (default): fluid width ---- */
 body.eye-tracking-off {
+    --semr-nav-h: 50px;
     min-width: 0;
+    padding-top: calc(var(--semr-nav-h) + 6px) !important;
 }
 
 body.eye-tracking-off .container {
     min-width: 0;
     max-width: 100%;
     width: 100%;
+    padding-left: 8px;
+    padding-right: 8px;
 }
 
-/* Soften fixed lab tile widths so chartrows wrap on narrower screens. */
-body.eye-tracking-off .chartrow {
-    width: 45%;
+body.eye-tracking-off .center-div {
+    width: min(800px, calc(100vw - 24px));
+    height: auto;
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+}
+
+/* Demographics bar wraps, and the range selector takes the leftover width. */
+body.eye-tracking-off .navbar-fixed-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    height: auto;
+    padding: 2px 8px 4px;
+}
+
+body.eye-tracking-off .navbar-fixed-top > .navbar-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    float: none;
+    margin: 0;
+}
+
+body.eye-tracking-off .navbar-nav > li,
+body.eye-tracking-off .navbar-text {
+    float: none !important;
+}
+
+body.eye-tracking-off .navbar-text {
+    margin: 2px 6px;
+}
+
+body.eye-tracking-off .chartcolTS {
+    flex: 1 1 240px;
+    width: auto;
+    min-width: 180px;
     max-width: 100%;
+    height: 36px;
+    margin: 2px 8px;
+}
+
+body.eye-tracking-off #selectedTimes {
+    margin-left: auto;
+}
+
+/* Chart stage and notes sit side by side, then stack. */
+body.eye-tracking-off .viewer-main {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+body.eye-tracking-off .viewer-main > .chart-stage {
+    flex: 2 1 0;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    float: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "tphys tmed tlabs"
+        "phys med labs"
+        "bphys bmed blabs";
+    height: calc(100vh - var(--semr-nav-h) - 10px);
+    align-items: stretch;
+}
+
+body.eye-tracking-off .viewer-main > .notetaskbox {
+    flex: 1 1 0;
+    width: auto;
+    max-width: 100%;
+    min-width: 260px;
+    float: none;
+    height: calc(100vh - var(--semr-nav-h) - 10px);
+    max-height: none;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.eye-tracking-off .time-top.time-physio { grid-area: tphys; }
+body.eye-tracking-off .time-top.time-med { grid-area: tmed; }
+body.eye-tracking-off .time-top.time-labs { grid-area: tlabs; }
+body.eye-tracking-off .panel-physio { grid-area: phys; }
+body.eye-tracking-off .panel-med { grid-area: med; }
+body.eye-tracking-off .panel-labs { grid-area: labs; }
+body.eye-tracking-off .time-bottom.time-physio { grid-area: bphys; }
+body.eye-tracking-off .time-bottom.time-med { grid-area: bmed; }
+body.eye-tracking-off .time-bottom.time-labs { grid-area: blabs; }
+
+body.eye-tracking-off .chart-stage > .timepane,
+body.eye-tracking-off .chart-stage > .vitmedbox,
+body.eye-tracking-off .chart-stage > .labbox {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    float: none;
+}
+
+body.eye-tracking-off .timepane {
+    padding: 0;
+    border: 1px solid transparent;
+    box-sizing: border-box;
+    /* hidden (not visible) lets scrollbar-gutter reserve the same track the columns use */
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+
+/* Same horizontal inset as the scrolling column, including its scrollbar. */
+body.eye-tracking-off .panel-physio .half-vitmedbox,
+body.eye-tracking-off .panel-physio .micro-vitmedbox,
+body.eye-tracking-off .panel-med .medbox,
+body.eye-tracking-off .panel-labs {
+    scrollbar-gutter: stable;
+}
+
+body.eye-tracking-off .panel-physio,
+body.eye-tracking-off .panel-med {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+}
+
+body.eye-tracking-off .panel-physio .half-vitmedbox,
+body.eye-tracking-off .panel-med .medbox,
+body.eye-tracking-off .panel-labs {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    float: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+body.eye-tracking-off .panel-physio .micro-vitmedbox {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    max-height: 18vh;
+    min-height: 0;
+    float: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+body.eye-tracking-off .lab-group,
+body.eye-tracking-off .time-labs,
+body.eye-tracking-off .time-physio,
+body.eye-tracking-off .time-med {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    width: 100%;
+    float: none;
     box-sizing: border-box;
 }
 
-@media (max-width: 1100px) {
-    body.eye-tracking-off .chartrow {
-        width: 95%;
+body.eye-tracking-off .time-labs,
+body.eye-tracking-off .panel-labs {
+    container-type: inline-size;
+    container-name: labcol;
+}
+
+body.eye-tracking-off .charttitlerow {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+}
+
+body.eye-tracking-off .chartcol3 {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body.eye-tracking-off .vitalrow,
+body.eye-tracking-off .iorow,
+body.eye-tracking-off .medrow,
+body.eye-tracking-off .vit-timerow {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 3px 4px;
+    float: none;
+    letter-spacing: normal;
+    box-sizing: border-box;
+}
+
+/* Four lab columns when the lab pane is wide enough for them. */
+body.eye-tracking-off .chartrow,
+body.eye-tracking-off .time-labs .timerow {
+    flex: 0 0 25%;
+    width: 25%;
+    max-width: 25%;
+    margin: 0;
+    padding: 3px 4px;
+    float: none;
+    letter-spacing: normal;
+    box-sizing: border-box;
+}
+
+@container labcol (max-width: 559px) {
+    body.eye-tracking-off .chartrow,
+    body.eye-tracking-off .time-labs .timerow {
+        flex-basis: 50%;
+        width: 50%;
+        max-width: 50%;
+    }
+
+    body.eye-tracking-off .time-labs .timerow:nth-child(n+3) {
+        display: none;
     }
 }
 
-/* Vital/med rows stay full-ish of their column (override only if needed). */
-body.eye-tracking-off .vitalrow,
-body.eye-tracking-off .iorow,
-body.eye-tracking-off .medrow {
-    width: 90%;
-    max-width: 100%;
-    box-sizing: border-box;
-}
+@container labcol (max-width: 359px) {
+    body.eye-tracking-off .chartrow,
+    body.eye-tracking-off .time-labs .timerow {
+        flex-basis: 100%;
+        width: 100%;
+        max-width: 100%;
+    }
 
-/* Prefer min-height so short windows do not crush panels as badly as rigid vh. */
-body.eye-tracking-off .labbox,
-body.eye-tracking-off .vitmedbox,
-body.eye-tracking-off .medbox {
-    height: auto;
-    min-height: 60vh;
-    max-height: 88.1vh;
-}
-
-body.eye-tracking-off .half-vitmedbox {
-    height: auto;
-    min-height: 40vh;
-    max-height: 70vh;
-}
-
-body.eye-tracking-off .micro-vitmedbox {
-    height: auto;
-    min-height: 10vh;
-    max-height: 18vh;
+    body.eye-tracking-off .time-labs .timerow:nth-child(n+2) {
+        display: none;
+    }
 }
 
 body.eye-tracking-off .notebox {
+    flex: 1 1 auto;
     height: auto;
-    min-height: 40vh;
-    max-height: 70.3vh;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+body.eye-tracking-off .notebox .nav-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+}
+
+body.eye-tracking-off .notebox .nav-tabs > li {
+    float: none;
+}
+
+body.eye-tracking-off .notebox .contentArea {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
 }
 
 body.eye-tracking-off .taskbox {
+    flex: 0 0 auto;
     height: auto;
-    min-height: 12vh;
-    /* Keep cyan taskbox from bs_3.css */
-}
-
-body.eye-tracking-off .notetaskbox {
-    height: auto;
-    min-height: 60vh;
-    max-height: 95.3vh;
+    min-height: 0;
 }
 
 body.eye-tracking-off .report {
     height: auto;
-    min-height: 30vh;
-    max-height: 63vh;
+    min-height: 0;
+    max-height: none;
+}
+
+/* Notes drop under the charts, then each chart column keeps its own axes. */
+@media (max-width: 1100px) {
+    body.eye-tracking-off .viewer-main > .chart-stage,
+    body.eye-tracking-off .viewer-main > .notetaskbox {
+        flex: 1 1 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    body.eye-tracking-off .viewer-main > .notetaskbox {
+        height: auto;
+        min-height: 280px;
+        max-height: 80vh;
+    }
+}
+
+@media (max-width: 800px) {
+    body.eye-tracking-off .viewer-main > .chart-stage {
+        height: auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas:
+            "tphys"
+            "phys"
+            "bphys"
+            "tmed"
+            "med"
+            "bmed"
+            "tlabs"
+            "labs"
+            "blabs";
+    }
+
+    body.eye-tracking-off .panel-physio,
+    body.eye-tracking-off .panel-med,
+    body.eye-tracking-off .panel-labs {
+        height: auto;
+        max-height: 70vh;
+    }
 }
