@@ -170,6 +170,40 @@ docker compose up --build
 
 Export the password variables in that shell before `docker compose`, or place them in a `.env` file beside `docker-compose.yml` for Compose to interpolate. Open http://127.0.0.1:8000/SEMRinterface/ . The container serves the same logins and the same chart. Chart JSON stays in the mounted `resources/` directory.
 
+## Authors
+
+* Andrew J King - Doctoral Candidate (at time of creation)
+	* Website (https://www.andrewjking.com/)
+	* Twitter (https://twitter.com/andrewsjourney)
+* Shyam Visweswaran - Principal Investigator
+	* Website (http://www.thevisweswaran.com/)
+	* Twitter (https://twitter.com/Shyam_Vis)
+* Gregory F Cooper - Doctoral Advisor
+
+## Citation
+King AJ, Calzoni L, Tajgardoon M, Cooper G, Clermont G, Hochheiser H, Visweswaran S. A simple electronic medical record system designed for research. JAMIA Open. 2021 July 31;4(3):ooab040.
+(<https://academic.oup.com/jamiaopen/article/4/3/ooab040/6332673>)
+
+## Impact
+This interface has been used in the following studies:
+* Payne VL, Sattar U, Wright M, Hill E, Butler JM, Macpherson B, Jeppesen A, Del Fiol G, Madaras-Kelly K. Clinician perspectives on how situational context and augmented intelligence design features impact perceived usefulness of sepsis prediction scores embedded within a simulated electronic health record. J Am Med Inform Assoc. 2024; ocae089. (<https://doi.org/10.1093/jamia/ocae089>)
+* King AJ, Cooper GF, Clermont G, Hochheiser H, Hauskrecht M, Sittig DF, Visweswaran S. Leveraging Eye Tracking to 
+Prioritize Relevant Medical Record Data: Comparative Machine Learning Study. J Med Internet Res. 2020;22(4):e15876. 
+(<https://www.jmir.org/2020/4/e15876/>)
+* King AJ, Cooper GF, Clermont G, Hochheiser H, Hauskrecht M, Sittig DF, Visweswaran S. Using Machine Learning to 
+Selectively Highlight Patient Information. J Biomed Inform. 2019 Dec 1;100:103327. 
+(<https://www.sciencedirect.com/science/article/pii/S1532046419302461>)
+* King AJ, Cooper GF, Hochheiser H, Clermont G, Hauskrecht M, Visweswaran S. Using machine learning to predict 
+the information seeking behavior of clinicians using an electronic medical record system. AMIA Annu Symp Proc. 
+2018 Nov 3-7; San Francisco, California p 673-682. [Distinguished Paper Nomination] 
+(<https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6371238/>)
+* King AJ, Hochheiser H, Visweswaran S, Clermont G, Cooper GF. Eye-tracking for clinical decision support: 
+A method to capture automatically what physicians are viewing in the EMR. AMIA Joint Summits. 2017 Mar 27-30; 
+San Francisco, California p 512-521. [Best Student Paper] (<https://www.ncbi.nlm.nih.gov/pubmed/28815151>)
+* King AJ, Cooper GF, Hochheiser H, Clermont G, Visweswaran S. Development and preliminary evaluation of a 
+prototype of a learning electronic medical record system. AMIA Annu Symp Proc. 2015 Nov 14-18; San Francisco, 
+California p.1967-1975. [Best Student Paper] (<https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4765593/>)
+
 ## License
 
 This program is free software: you can redistribute it and/or modify
