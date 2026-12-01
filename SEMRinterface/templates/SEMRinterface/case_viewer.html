@@ -111,12 +111,12 @@ function init_case_viewer() {
 <!-- end of Demographics bar -->
 
 <!-- All Panels -->
-<div class="row">
+<div class="row viewer-main">
 	<!-- Physio, Med, and Lab Panels --> 
-    <div class="col-lg-8 scroll-box">
+    <div class="col-lg-8 scroll-box chart-stage">
 		<!-- Upper time row --> 
 		{% for i in list_1_2 %}
-        <div class="timepane col-md-3" >
+        <div class="timepane col-md-3 time-top {% if i == 1 %}time-physio{% else %}time-med{% endif %}">
             <div class="vit-timerow" id="time">
                 <div class="chartcol3" id="lab-time{{i}}">
 					<script>
@@ -126,7 +126,7 @@ function init_case_viewer() {
            </div>
         </div>
 		{% endfor %}
-		<div class="timepane col-md-6" id="time_bar">
+		<div class="timepane col-md-6 time-top time-labs" id="time_bar">
 		{% for i in list_3_4_5_6 %}	
            <div class="timerow" id="time">
                 <div class="chartcol3" id="lab-time{{i}}">
@@ -140,7 +140,7 @@ function init_case_viewer() {
 		<!-- end of Upper time row --> 
 
 		<!-- Physio panel -->
-        <div class="col-lg-3 vitmedbox scroll-box">
+        <div class="col-lg-3 vitmedbox scroll-box panel-physio">
 
             <div class="col-lg-12 half-vitmedbox scroll-box" id="vit_tracking">
                 {% for group in dict_data_layout.physio_panel_groups %}
@@ -166,7 +166,7 @@ function init_case_viewer() {
 		<!-- end of Physio panel -->
 		
 		<!-- Med panel -->
-		<div class="col-lg-3 vitmedbox scroll-box">
+		<div class="col-lg-3 vitmedbox scroll-box panel-med">
             <div class="col-lg-12 medbox scroll-box" id="med_tracking">
 				{% for group in dict_data_layout.med_panel_groups %}
 				<div class="lab-group col-md-12" id="{{group}}">
@@ -181,7 +181,7 @@ function init_case_viewer() {
 		<!-- end of Med panel -->
 
 		<!-- Lab panel -->
-        <div class="col-lg-6 labbox scroll-box" id="lab_tracking">
+        <div class="col-lg-6 labbox scroll-box panel-labs" id="lab_tracking">
 			{% for group in dict_data_layout.lab_panel_groups %}
 			<div class="lab-group col-md-12" id="{{group}}">
 				<div class="charttitlerow"  onclick="remove_vertical_point(true)">
@@ -200,7 +200,7 @@ function init_case_viewer() {
 
 		<!-- Lower time row --> 
 		{% for i in list_1_2 %}
-        <div class="timepane col-md-3" >
+        <div class="timepane col-md-3 time-bottom {% if i == 1 %}time-physio{% else %}time-med{% endif %}">
             <div class="vit-timerow" id="time">
                 <div class="chartcol3" id="lab-time1{{i}}">
 					<script>
@@ -210,7 +210,7 @@ function init_case_viewer() {
            </div>
         </div>
 		{% endfor %}
-		<div class="timepane col-md-6" id="time_bar">
+		<div class="timepane col-md-6 time-bottom time-labs" id="time_bar_bottom">
 		{% for i in list_3_4_5_6 %}	
            <div class="timerow" id="time">
                 <div class="chartcol3" id="lab-time1{{i}}">
@@ -277,20 +277,115 @@ function init_case_viewer() {
 </div>
     <script>
         show_loading();
-        // Reflow Highcharts on resize only when fluid (eye-tracking off).
-        // Does not change chart creation, updateExtremes, or time-slider flags.
+        // Reflow charts when the fluid layout changes size. Eye-tracking stays locked.
+        // Does not change chart creation, updateExtremes, or when the navigator publishes.
         if (document.body.classList.contains('eye-tracking-off')) {
-            window.addEventListener('resize', function () {
-                if (typeof chartsContainers === 'undefined' || !chartsContainers) {
-                    return;
+            function semrShown(el) {
+                if (!el) {
+                    return false;
                 }
-                for (var i = 0; i < chartsContainers.length; i++) {
-                    var chart = chartsContainers[i];
-                    if (chart && typeof chart.reflow === 'function') {
-                        chart.reflow();
+                var rect = el.getBoundingClientRect();
+                return rect.width > 20 && rect.height > 0;
+            }
+            function semrChart(el) {
+                if (!el || !window.jQuery || !jQuery(el).highcharts) {
+                    return null;
+                }
+                var chart = jQuery(el).highcharts();
+                if (!chart || !chart.chartWidth || chart.chartWidth < 20) {
+                    return null;
+                }
+                return chart;
+            }
+            function semrChartsUnder(stripEl) {
+                var pane = stripEl.closest ? stripEl.closest('.timepane') : null;
+                var selector = '#lab_tracking .chartcol3';
+                if (pane && pane.classList.contains('time-physio')) {
+                    selector = '.panel-physio .chartcol3';
+                } else if (pane && pane.classList.contains('time-med')) {
+                    selector = '.panel-med .chartcol3';
+                }
+                var band = stripEl.getBoundingClientRect();
+                var nodes = document.querySelectorAll(selector);
+                var found = [];
+                for (var i = 0; i < nodes.length; i++) {
+                    if (!semrShown(nodes[i]) || !semrChart(nodes[i])) {
+                        continue;
+                    }
+                    var rect = nodes[i].getBoundingClientRect();
+                    var mid = rect.left + rect.width / 2;
+                    if (mid >= band.left - 1 && mid <= band.right + 1) {
+                        found.push(nodes[i]);
                     }
                 }
-            });
+                return found;
+            }
+            function semrTopChart(els) {
+                var best = null;
+                var bestTop = 1e15;
+                for (var i = 0; i < els.length; i++) {
+                    var top = els[i].getBoundingClientRect().top;
+                    if (top < bestTop) {
+                        bestTop = top;
+                        best = els[i];
+                    }
+                }
+                return best;
+            }
+            function semrMatchPlot(timeEl, sampleEl) {
+                var time = semrChart(timeEl);
+                var sample = semrChart(sampleEl);
+                if (!time || !sample) {
+                    return;
+                }
+                var left = Math.round(sample.plotLeft);
+                var right = Math.round(sample.chartWidth - sample.plotLeft - sample.plotWidth);
+                if (right < 0) {
+                    right = 0;
+                }
+                var timeRight = time.chartWidth - time.plotLeft - time.plotWidth;
+                if (Math.abs(time.plotLeft - left) <= 2 && Math.abs(timeRight - right) <= 2) {
+                    return;
+                }
+                try {
+                    time.update({chart: {spacingLeft: left, spacingRight: right}}, true, false);
+                } catch (err) {}
+            }
+            function semrReflowFluid() {
+                var nav = document.querySelector('.navbar-fixed-top');
+                if (nav) {
+                    document.body.style.setProperty('--semr-nav-h', nav.offsetHeight + 'px');
+                }
+                if (window.Highcharts && Highcharts.charts) {
+                    for (var i = 0; i < Highcharts.charts.length; i++) {
+                        var chart = Highcharts.charts[i];
+                        if (chart && typeof chart.reflow === 'function') {
+                            chart.reflow();
+                        }
+                    }
+                }
+                var strips = document.querySelectorAll('.time-top .chartcol3');
+                for (var s = 0; s < strips.length; s++) {
+                    if (!semrShown(strips[s])) {
+                        continue;
+                    }
+                    var sample = semrTopChart(semrChartsUnder(strips[s]));
+                    var timeId = strips[s].id || '';
+                    var bottomId = timeId.indexOf('lab-time') === 0 ? ('lab-time1' + timeId.slice('lab-time'.length)) : '';
+                    semrMatchPlot(strips[s], sample);
+                    semrMatchPlot(document.getElementById(bottomId), sample);
+                }
+            }
+            var semrReflowTimer = null;
+            function semrScheduleReflow() {
+                if (semrReflowTimer) {
+                    clearTimeout(semrReflowTimer);
+                }
+                semrReflowTimer = setTimeout(semrReflowFluid, 60);
+            }
+            window.addEventListener('resize', semrScheduleReflow);
+            window.addEventListener('load', semrScheduleReflow);
+            semrScheduleReflow();
         }
     </script>
 

@@ -682,3 +682,32 @@ class DemoStudyFlowTests(TestCase):
         self.assertIn("global.updateExtremes", compat)
         self.assertIn("chartsContainers", compat)
         self.assertIn("#lab-time1", compat)
+
+    def test_fluid_viewer_lines_time_axes_up_with_columns(self):
+        template = (
+            Path(settings.BASE_DIR)
+            / "SEMRinterface"
+            / "templates"
+            / "SEMRinterface"
+            / "case_viewer.html"
+        ).read_text()
+        css = (
+            Path(settings.BASE_DIR)
+            / "SEMRinterface"
+            / "static"
+            / "custom_css"
+            / "viewer_fluid.css"
+        ).read_text()
+        self.assertIn("chart-stage", template)
+        self.assertIn("time-top time-labs", template)
+        self.assertIn("time-bottom time-labs", template)
+        self.assertIn("panel-physio", template)
+        self.assertIn("panel-med", template)
+        self.assertIn("panel-labs", template)
+        self.assertIn("emr_3_highcharts_compat.js", template)
+        self.assertIn('"tphys tmed tlabs"', css)
+        self.assertIn('"phys med labs"', css)
+        self.assertIn('"bphys bmed blabs"', css)
+        self.assertIn("body.eye-tracking-on", css)
+        self.assertIn("min-width: 1920px", css)
+        self.assertNotIn("updateExtremes", css)
