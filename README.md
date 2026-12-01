@@ -143,6 +143,20 @@ Accounts, assignments, steps, and selections live in `db.sqlite3`. The chart rea
 
 `load_resources` leaves those files in place. On the first import of a study it copies existing lines from `stored_results.txt` into SQLite. Later selections are saved in SQLite. Export them from the study's results page.
 
+## MIMIC-IV
+
+The chart does not read MIMIC tables. `tools/import_mimic.py` writes one folder per `icu.icustays` stay under a `resources/*_study` directory, in the same JSON shape as `demo_study`. It does not download data. Point `--mimic-dir` at a local extract with `hosp/`, `icu/`, and optionally `note/` (plain `.csv` or `.csv.gz`). Naive timestamps are read as `America/Chicago`.
+
+```bash
+python tools/import_mimic.py --mimic-dir /path/to/mimic-iv --output resources/mimic_iv_study --user-id mimicUser
+```
+
+The output folder name has to contain `_study`. The title-bar id is the patient `subject_id`. The case id is the ICU `stay_id`. Repeat `--stay-id` to write only those stays. The default is every stay in `icustays`.
+
+Set `SEMR_PARTICIPANT_PASSWORD`, then run `python manage.py load_resources`. That imports the familiar and select windows and assigns the stays to `mimicUser`. Sign in on the participant login and choose `mimic_iv_study`. A later import does not replace steps already in SQLite. `python manage.py load_resources --reset` loads the studies again and keeps admin accounts.
+
+`tools/mimic_fixture/` is a small synthetic extract that uses the public column names. It is not MIMIC-IV and it needs no credential. The tests import that fixture.
+
 ## Environment
 
 | Variable | Role |

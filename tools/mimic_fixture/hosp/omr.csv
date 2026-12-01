@@ -1,0 +1,4 @@
+subject_id,chartdate,seq_num,result_name,result_value
+100001,2179-12-20,1,Height (Inches),70
+100001,2179-12-20,2,Weight (Lbs),180
+100001,2179-12-20,3,BMI (kg/m2),25.8

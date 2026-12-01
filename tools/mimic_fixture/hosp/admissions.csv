@@ -1,0 +1,4 @@
+subject_id,hadm_id,admittime,dischtime,deathtime,admission_type,admit_provider_id,admission_location,discharge_location,insurance,language,marital_status,race,edregtime,edouttime,hospital_expire_flag
+100001,200001,2180-01-01 08:00:00,2180-01-05 12:00:00,,EW EMER.,,EMERGENCY ROOM,HOME,Other,ENGLISH,SINGLE,WHITE,,,0
+100002,200002,2172-06-15 09:00:00,2172-06-16 09:00:00,,EW EMER.,,,,,,,BLACK/AFRICAN AMERICAN,,,0
+100003,200003,2131-03-01 00:00:00,2131-03-02 00:00:00,,EW EMER.,,,,,,,UNKNOWN,,,0

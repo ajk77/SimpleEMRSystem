@@ -1,0 +1,4 @@
+note_id,subject_id,hadm_id,note_type,note_seq,charttime,storetime,text
+2,100001,200001,RR,1,2180-01-01 21:00:00,2180-01-01 21:30:00,Chest radiograph: no acute process.
+3,100001,200001,RR,2,2179-12-01 00:00:00,2179-12-01 00:00:00,Old film
+4,100002,200002,AR,1,2172-06-15 15:00:00,2172-06-15 15:00:00,Ankle film

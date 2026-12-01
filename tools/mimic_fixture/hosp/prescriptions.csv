@@ -1,0 +1,8 @@
+subject_id,hadm_id,pharmacy_id,poe_id,poe_seq,order_provider_id,starttime,stoptime,drug_type,drug,formulary_drug_cd,gsn,ndc,prod_strength,form_rx,dose_val_rx,dose_unit_rx,form_val_disp,form_unit_disp,doses_per_24_hrs,route
+100001,200001,501,,,,2180-01-01 18:30:00,2180-01-02 18:30:00,MAIN,Norepinephrine,,,,,,4,mg,,,,IV DRIP
+100001,200001,502,,,,2180-01-01 19:00:00,2180-01-02 19:00:00,MAIN,Vancomycin,,,,,,1250,mg,,,,IV
+100001,200001,503,,,,2180-01-02 08:00:00,2180-01-03 08:00:00,MAIN,Aspirin,,,,,,81,mg,,,,PO
+100001,200001,504,,,,2180-01-02 09:30:00,2180-01-02 21:30:00,MAIN,Insulin,,,,,,5,units,,,,SC
+100001,200001,505,,,,2179-01-01 00:00:00,2179-01-02 00:00:00,MAIN,Metformin,,,,,,500,mg,,,,PO
+100001,200001,506,,,,2180-01-04 09:30:00,2180-01-04 21:30:00,MAIN,Acetaminophen,,,,,,650,mg,,,,PO
+100001,200001,507,,,,2180-01-04 11:00:00,2180-01-04 11:00:00,MAIN,Ointment,,,,,,1,g,,,,XX

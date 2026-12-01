@@ -1,0 +1,5 @@
+subject_id,hadm_id,stay_id,first_careunit,last_careunit,intime,outtime,los
+100001,200001,300001,Medical Intensive Care Unit (MICU),Medical Intensive Care Unit (MICU),2180-01-01 10:00:00,2180-01-03 10:00:00,2.0
+100001,200001,300002,Medical Intensive Care Unit (MICU),Medical Intensive Care Unit (MICU),2180-01-04 08:00:00,2180-01-04 20:00:00,0.5
+100002,200002,300003,Surgical Intensive Care Unit (SICU),Surgical Intensive Care Unit (SICU),2172-06-15 12:00:00,2172-06-16 06:00:00,0.75
+100003,200003,300004,Medical Intensive Care Unit (MICU),Medical Intensive Care Unit (MICU),2131-03-01 01:00:00,2131-03-01 18:00:00,0.7

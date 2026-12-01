@@ -1,0 +1,5 @@
+subject_id,emar_id,emar_seq,parent_field_ordinal,administration_type,pharmacy_id,dose_due,dose_due_unit,dose_given,dose_given_unit,product_description,infusion_rate,route
+100001,100001-10,10,,IV Infusion,,1000,mg,,,Vancomycin,,IV
+100001,100001-10,10,1.1,IV Infusion,,,,1000,mg,Vancomycin,,IV
+100001,100001-11,11,1.1,,,,,5,units,Insulin,,SC
+100001,100001-12,12,1.1,,,,,81,mg,Aspirin,,PO

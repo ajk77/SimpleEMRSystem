@@ -1,0 +1,2 @@
+note_id,subject_id,hadm_id,note_type,note_seq,charttime,storetime,text
+1,100001,200001,DS,1,2180-01-05 12:00:00,2180-01-05 13:00:00,Discharge <b>summary</b> & more
